@@ -1,4 +1,5 @@
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api').replace(/\/+$/, '')
+const DEFAULT_API = import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : '/api'
+const API_BASE = (import.meta.env.VITE_API_URL || DEFAULT_API).replace(/\/+$/, '')
 
 const ACCESS_KEY = 'staybite_access_token'
 const REFRESH_KEY = 'staybite_refresh_token'

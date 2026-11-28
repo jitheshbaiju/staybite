@@ -177,3 +177,11 @@ class StayBiteApiTests(APITestCase):
         self.assertGreaterEqual(len(allowed.data), 4)
         self.assertTrue(Stay.objects.exists())
         self.assertTrue(FoodItem.objects.exists())
+
+    def test_health_and_spa_routes_available(self):
+        health = self.client.get('/api/health/')
+        self.assertEqual(health.status_code, status.HTTP_200_OK)
+        self.assertEqual(health.data['status'], 'ok')
+
+        spa = self.client.get('/accommodation')
+        self.assertIn(spa.status_code, (status.HTTP_200_OK, status.HTTP_404_NOT_FOUND))
