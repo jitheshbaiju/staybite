@@ -1,0 +1,10 @@
+{
+  "name": "main-project",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "npm --prefix Staybite run dev",
+    "build": "npm --prefix Staybite run build",
+    "preview": "npm --prefix Staybite run preview"
+  }
+}
