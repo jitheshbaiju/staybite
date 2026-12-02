@@ -53,8 +53,8 @@ export default function Register() {
       const newUser = await register({ name, email, phone, password, role })
       setSuccess(`Account created for ${newUser.name} as ${newUser.role}! Redirecting...`)
       setTimeout(() => {
-        if (role === 'Home Cook') navigate('/cook-dashboard')
-        else if (role === 'Property Owner') navigate('/owner-dashboard')
+        if (newUser.role === 'Home Cook') navigate('/cook-dashboard')
+        else if (newUser.role === 'Property Owner') navigate('/owner-dashboard')
         else navigate('/dashboard')
       }, 500)
     } catch (err) {
@@ -86,39 +86,6 @@ export default function Register() {
           </div>
           <h2 className="auth-title">Create Your StayBite Account</h2>
           <p className="auth-subtitle">Join our community for affordable stays and homemade food</p>
-        </div>
-
-        {/* Role Selector */}
-        <div className="role-selection-group">
-          <label className="form-label text-center mb-2">Select Your Role</label>
-          <div className="role-selector-pills">
-            <button
-              type="button"
-              className={`role-pill-btn ${role === 'Customer' ? 'active' : ''}`}
-              onClick={() => setRole('Customer')}
-            >
-              Customer / Student
-            </button>
-            <button
-              type="button"
-              className={`role-pill-btn ${role === 'Home Cook' ? 'active' : ''}`}
-              onClick={() => setRole('Home Cook')}
-            >
-              Home Cook
-            </button>
-            <button
-              type="button"
-              className={`role-pill-btn ${role === 'Property Owner' ? 'active' : ''}`}
-              onClick={() => setRole('Property Owner')}
-            >
-              Property Owner
-            </button>
-          </div>
-          <p className="role-explanation">
-            {role === 'Customer' && 'Find verified accommodations & order delicious home-cooked meals.'}
-            {role === 'Home Cook' && 'List homemade meals, manage orders, and earn from your home kitchen.'}
-            {role === 'Property Owner' && 'List rooms, PGs, and apartments with zero agent brokerage.'}
-          </p>
         </div>
 
         {/* Error / Success Notifications */}
@@ -169,6 +136,39 @@ export default function Register() {
                 required
               />
             </div>
+          </div>
+
+          {/* Role Selector under Name and Phone Number */}
+          <div className="form-group role-selection-group">
+            <label className="form-label mb-2">Select Your Role</label>
+            <div className="role-selector-pills">
+              <button
+                type="button"
+                className={`role-pill-btn ${role === 'Customer' ? 'active' : ''}`}
+                onClick={() => setRole('Customer')}
+              >
+                Customer / Student
+              </button>
+              <button
+                type="button"
+                className={`role-pill-btn ${role === 'Home Cook' ? 'active' : ''}`}
+                onClick={() => setRole('Home Cook')}
+              >
+                Home Cook
+              </button>
+              <button
+                type="button"
+                className={`role-pill-btn ${role === 'Property Owner' ? 'active' : ''}`}
+                onClick={() => setRole('Property Owner')}
+              >
+                Property Owner
+              </button>
+            </div>
+            <p className="role-explanation">
+              {role === 'Customer' && 'Find verified accommodations & order delicious home-cooked meals.'}
+              {role === 'Home Cook' && 'List homemade meals, manage orders, and earn from your home kitchen.'}
+              {role === 'Property Owner' && 'List rooms, PGs, and apartments with zero agent brokerage.'}
+            </p>
           </div>
 
           <div className="form-group">

@@ -69,9 +69,16 @@ function MainLayout() {
           <Route path="/accommodation/:id" element={<StayDetails />} />
           <Route path="/food" element={<Food />} />
           <Route path="/food/:id" element={<FoodDetails />} />
-          <Route path="/cart" element={<Cart />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
+          <Route
+            path="/cart"
+            element={
+              <ProtectedRoute>
+                <Cart />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/chat"
             element={

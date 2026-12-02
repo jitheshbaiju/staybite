@@ -7,7 +7,6 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const [role, setRole] = useState('Customer')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -19,11 +18,6 @@ export default function Login() {
   const [forgotMsg, setForgotMsg] = useState('')
 
   const from = location.state?.from?.pathname || null
-
-  const handleRoleChange = (newRole) => {
-    setRole(newRole)
-    setError('')
-  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -41,7 +35,7 @@ export default function Login() {
 
     setSubmitting(true)
     try {
-      const user = await login({ email, password, role })
+      const user = await login({ email, password })
       setSuccess(`Welcome back, ${user.name}! Redirecting...`)
       setTimeout(() => {
         if (from) {
@@ -95,21 +89,7 @@ export default function Login() {
             </svg>
           </div>
           <h2 className="auth-title">Welcome to StayBite</h2>
-          <p className="auth-subtitle">Login to access your stays, orders, and services</p>
-        </div>
-
-        {/* Role Selector Tabs */}
-        <div className="role-selector-pills">
-          {['Customer', 'Home Cook', 'Property Owner', 'Admin'].map((r) => (
-            <button
-              key={r}
-              type="button"
-              className={`role-pill-btn ${role === r ? 'active' : ''}`}
-              onClick={() => handleRoleChange(r)}
-            >
-              {r}
-            </button>
-          ))}
+          <p className="auth-subtitle">Sign in to access your StayBite portal</p>
         </div>
 
         {/* Error / Success Notifications */}
@@ -138,16 +118,16 @@ export default function Login() {
         <form onSubmit={handleSubmit} className="auth-form">
           <div className="form-group">
             <label className="form-label" htmlFor="email-input">
-              Email Address
+              Email or Username
             </label>
             <input
               id="email-input"
               type="text"
               className="form-control"
-              placeholder="Enter your email address"
+              placeholder="Enter your email or username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
+              autoComplete="username"
               required
             />
           </div>
@@ -191,7 +171,7 @@ export default function Login() {
           </div>
 
           <button type="submit" className="btn btn-primary w-full btn-lg" disabled={submitting}>
-            {submitting ? 'Signing in...' : `Login as ${role}`}
+            {submitting ? 'Signing in...' : 'Login'}
           </button>
         </form>
 

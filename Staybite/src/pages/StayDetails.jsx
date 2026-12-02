@@ -1,11 +1,15 @@
 import { useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import { useAuth } from '../context/AuthContext'
 import EmptyState from '../components/EmptyState'
 
 export default function StayDetails() {
   const { id } = useParams()
-  const { stays } = useApp()
+  const { stays, addStayToCart, showToast } = useApp()
+  const { isAuthenticated } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
 
   const stay = stays.find((s) => s.id === id)
 
@@ -28,6 +32,24 @@ export default function StayDetails() {
   }
 
   const galleryImages = stay.images && stay.images.length > 0 ? stay.images : [stay.image]
+
+  const handleAddStayToCart = () => {
+    if (!isAuthenticated) {
+      showToast('Please login first to add a stay to your cart.', 'info')
+      navigate('/login', { state: { from: location } })
+      return
+    }
+    addStayToCart(stay)
+  }
+
+  const handleOpenContact = () => {
+    if (!isAuthenticated) {
+      showToast('Please login first to contact the property owner.', 'info')
+      navigate('/login', { state: { from: location } })
+      return
+    }
+    setShowContactModal(true)
+  }
 
   const handleInquirySubmit = (e) => {
     e.preventDefault()
@@ -193,8 +215,16 @@ export default function StayDetails() {
 
             <button
               type="button"
+              className="btn btn-teal w-full mt-2"
+              onClick={handleAddStayToCart}
+            >
+              Add Stay to Cart
+            </button>
+
+            <button
+              type="button"
               className="btn btn-outline w-full mt-2"
-              onClick={() => setShowContactModal(true)}
+              onClick={handleOpenContact}
             >
               Contact Property Owner
             </button>

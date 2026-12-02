@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { useChat } from '../context/ChatContext'
@@ -7,10 +7,11 @@ import EmptyState from '../components/EmptyState'
 
 export default function FoodDetails() {
   const { id } = useParams()
-  const { foods, addToCart } = useApp()
+  const { foods, addToCart, showToast } = useApp()
   const { currentUser, isAuthenticated } = useAuth()
   const { startChatWithHost } = useChat()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const food = foods.find((f) => f.id === id)
   const [quantity, setQuantity] = useState(1)
@@ -31,10 +32,20 @@ export default function FoodDetails() {
   const isVeg = food.foodType?.toLowerCase() === 'vegetarian'
 
   const handleAddToCart = () => {
+    if (!isAuthenticated) {
+      showToast('Please login first to add food to your cart.', 'info')
+      navigate('/login', { state: { from: location } })
+      return
+    }
     addToCart(food, quantity)
   }
 
   const handleOrderNow = () => {
+    if (!isAuthenticated) {
+      showToast('Please login first to access your cart and checkout.', 'info')
+      navigate('/login', { state: { from: location } })
+      return
+    }
     addToCart(food, quantity)
     navigate('/cart')
   }

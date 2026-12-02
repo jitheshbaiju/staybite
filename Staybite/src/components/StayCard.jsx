@@ -1,7 +1,23 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useApp } from '../context/AppContext'
+import { useAuth } from '../context/AuthContext'
 
 export default function StayCard({ stay }) {
+  const { addStayToCart, showToast } = useApp()
+  const { isAuthenticated } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+
   if (!stay) return null
+
+  const handleAddStayToCart = () => {
+    if (!isAuthenticated) {
+      showToast('Please login first to add a stay to your cart.', 'info')
+      navigate('/login', { state: { from: location } })
+      return
+    }
+    addStayToCart(stay)
+  }
 
   return (
     <div className="stay-card">
@@ -70,6 +86,13 @@ export default function StayCard({ stay }) {
             <Link to={`/accommodation/${stay.id}`} className="btn btn-sm btn-outline">
               Details
             </Link>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              onClick={handleAddStayToCart}
+            >
+              Add to Cart
+            </button>
             <Link to={`/book-stay/${stay.id}`} className="btn btn-sm btn-primary">
               Book
             </Link>

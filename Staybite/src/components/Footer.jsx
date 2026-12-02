@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 
 export default function Footer() {
+  const { isAuthenticated } = useAuth()
   return (
     <footer className="footer-wrapper">
       <div className="footer-top-container">
@@ -71,7 +73,7 @@ export default function Footer() {
               <li><Link to="/food">Order Homemade Food</Link></li>
               <li><Link to="/about">About Our Mission</Link></li>
               <li><Link to="/contact">Contact Support</Link></li>
-              <li><Link to="/cart">View Food Cart</Link></li>
+              {isAuthenticated && <li><Link to="/cart">View My Cart</Link></li>}
             </ul>
           </div>
 

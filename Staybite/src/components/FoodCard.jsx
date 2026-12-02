@@ -1,10 +1,23 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import { useAuth } from '../context/AuthContext'
 
 export default function FoodCard({ food }) {
-  const { addToCart } = useApp()
+  const { addToCart, showToast } = useApp()
+  const { isAuthenticated } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
 
   if (!food) return null
+
+  const handleAddClick = () => {
+    if (!isAuthenticated) {
+      showToast('Please login first to add food to your cart.', 'info')
+      navigate('/login', { state: { from: location } })
+      return
+    }
+    addToCart(food, 1)
+  }
 
   const isVeg = food.foodType?.toLowerCase() === 'vegetarian'
 
@@ -69,7 +82,7 @@ export default function FoodCard({ food }) {
             <button
               type="button"
               className="btn btn-sm btn-primary"
-              onClick={() => addToCart(food, 1)}
+              onClick={handleAddClick}
             >
               Add to Cart
             </button>

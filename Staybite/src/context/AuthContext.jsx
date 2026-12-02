@@ -79,11 +79,13 @@ export function AuthProvider({ children }) {
     }
   }, [currentUser?.role])
 
-  const login = async ({ email, password, role }) => {
+  const login = async ({ email, password, role = '' }) => {
+    const body = { email, password }
+    if (role) body.role = role
     const data = await apiRequest('/auth/login/', {
       method: 'POST',
       auth: false,
-      body: { email, password, role },
+      body,
     })
     setTokens(data.access, data.refresh)
     setCurrentUser(data.user)

@@ -5,12 +5,12 @@ import { useApp } from '../context/AppContext'
 
 export default function Navbar() {
   const { currentUser, logout } = useAuth()
-  const { cart } = useApp()
+  const { cart, stayCart } = useApp()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [userDropdownOpen, setUserDropdownOpen] = useState(false)
   const navigate = useNavigate()
 
-  const cartCount = cart.reduce((total, item) => total + item.quantity, 0)
+  const cartCount = cart.reduce((total, item) => total + item.quantity, 0) + stayCart.length
 
   const handleLogout = () => {
     logout()
@@ -96,29 +96,31 @@ export default function Navbar() {
 
         {/* Right Section: Cart & Auth */}
         <div className="navbar-actions">
-          {/* Cart Icon */}
-          <Link
-            to="/cart"
-            className="cart-btn"
-            title="View Food Cart"
-            onClick={closeAllMenus}
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          {/* Cart Icon (Visible only when logged in) */}
+          {currentUser && (
+            <Link
+              to="/cart"
+              className="cart-btn"
+              title="View Cart"
+              onClick={closeAllMenus}
             >
-              <circle cx="9" cy="21" r="1"></circle>
-              <circle cx="20" cy="21" r="1"></circle>
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-            </svg>
-            {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
-          </Link>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="9" cy="21" r="1"></circle>
+                <circle cx="20" cy="21" r="1"></circle>
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+              </svg>
+              {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
+            </Link>
+          )}
 
           {/* User Profile or Login/Register */}
           {currentUser ? (
@@ -265,9 +267,6 @@ export default function Navbar() {
             <Link to="/contact" className="mobile-nav-item" onClick={closeAllMenus}>
               Contact
             </Link>
-            <Link to="/cart" className="mobile-nav-item" onClick={closeAllMenus}>
-              Shopping Cart ({cartCount})
-            </Link>
 
             {currentUser ? (
               <div className="mobile-user-section">
@@ -275,6 +274,9 @@ export default function Navbar() {
                   <span className="mobile-user-greeting">Logged in as {currentUser.name}</span>
                   <span className="role-tag-pill">{currentUser.role}</span>
                 </div>
+                <Link to="/cart" className="mobile-nav-item" onClick={closeAllMenus}>
+                  Shopping Cart ({cartCount})
+                </Link>
                 <Link to="/dashboard" className="mobile-nav-item" onClick={closeAllMenus}>
                   User Dashboard
                 </Link>

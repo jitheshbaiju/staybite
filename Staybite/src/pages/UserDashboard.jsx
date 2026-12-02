@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext'
 
 export default function UserDashboard() {
   const { currentUser, updateProfile, logout } = useAuth()
-  const { stayBookings, foodOrders, cart, showToast } = useApp()
+  const { stayBookings, foodOrders, cart, stayCart, showToast } = useApp()
   const navigate = useNavigate()
 
   const [isEditing, setIsEditing] = useState(false)
@@ -75,7 +75,7 @@ export default function UserDashboard() {
         <div className="dash-stat-card">
           <div className="dash-stat-icon bg-teal-light">🛒</div>
           <div>
-            <span className="dash-stat-number">{cart.length}</span>
+            <span className="dash-stat-number">{cart.length + stayCart.length}</span>
             <span className="dash-stat-label">Cart Items</span>
           </div>
         </div>

@@ -13,15 +13,30 @@ export function AppProvider({ children }) {
   const [foodOrders, setFoodOrders] = useState([])
   const [loadingCatalog, setLoadingCatalog] = useState(true)
 
-  const [cart, setCart] = useState(() => {
+  const [cartsByUser, setCartsByUser] = useState(() => {
     try {
-      const stored = localStorage.getItem('staybite_cart')
+      const stored = localStorage.getItem('staybite_carts_by_user')
       if (stored) return JSON.parse(stored)
     } catch {
       // fallback
     }
-    return []
+    return {}
   })
+
+  const [stayCartsByUser, setStayCartsByUser] = useState(() => {
+    try {
+      const stored = localStorage.getItem('staybite_stay_carts_by_user')
+      if (stored) return JSON.parse(stored)
+    } catch {
+      // fallback
+    }
+    return {}
+  })
+
+  const userCartKey =
+    isAuthenticated && currentUser?.email ? currentUser.email.trim().toLowerCase() : null
+  const cart = userCartKey ? cartsByUser[userCartKey] || [] : []
+  const stayCart = userCartKey ? stayCartsByUser[userCartKey] || [] : []
 
   const [toast, setToast] = useState(null)
 
@@ -34,11 +49,19 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem('staybite_cart', JSON.stringify(cart))
+      localStorage.setItem('staybite_carts_by_user', JSON.stringify(cartsByUser))
     } catch {
       // ignore
     }
-  }, [cart])
+  }, [cartsByUser])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('staybite_stay_carts_by_user', JSON.stringify(stayCartsByUser))
+    } catch {
+      // ignore
+    }
+  }, [stayCartsByUser])
 
   const loadCatalog = useCallback(async () => {
     try {
@@ -108,21 +131,39 @@ export function AppProvider({ children }) {
     }
   }, [isAuthenticated, currentUser])
 
-  // --- Cart Functions ---
+  // --- Cart Functions (Login Required) ---
   const addToCart = (foodItem, quantity = 1) => {
-    setCart((prevCart) => {
-      const existing = prevCart.find((item) => item.foodId === foodItem.id)
-      if (existing) {
-        showToast(`Increased quantity of "${foodItem.name}" in cart`)
-        return prevCart.map((item) =>
-          item.foodId === foodItem.id
-            ? { ...item, quantity: item.quantity + quantity }
-            : item
-        )
+    if (!userCartKey) {
+      showToast('Please login first to add food to your cart.', 'error')
+      return false
+    }
+    const qtyToAdd = Math.max(1, Number(quantity) || 1)
+    const maxQty =
+      Number(foodItem.availableQuantity) > 0 ? Number(foodItem.availableQuantity) : Infinity
+
+    const currentUserCart = cartsByUser[userCartKey] || []
+    const existing = currentUserCart.find((item) => item.foodId === foodItem.id)
+    if (existing) {
+      if (existing.quantity >= maxQty) {
+        showToast(`Maximum available quantity (${maxQty}) already in cart`, 'info')
+        return false
       }
-      showToast(`Added "${foodItem.name}" to cart!`)
-      return [
-        ...prevCart,
+      const nextQty = Math.min(maxQty, existing.quantity + qtyToAdd)
+      setCartsByUser((prev) => ({
+        ...prev,
+        [userCartKey]: (prev[userCartKey] || []).map((item) =>
+          item.foodId === foodItem.id ? { ...item, quantity: nextQty } : item
+        ),
+      }))
+      showToast(`Increased quantity of "${foodItem.name}" in cart`)
+      return true
+    }
+
+    const clampedQty = Math.min(maxQty, qtyToAdd)
+    setCartsByUser((prev) => ({
+      ...prev,
+      [userCartKey]: [
+        ...(prev[userCartKey] || []),
         {
           foodId: foodItem.id,
           name: foodItem.name,
@@ -131,32 +172,101 @@ export function AppProvider({ children }) {
           foodType: foodItem.foodType,
           cookName: foodItem.cook?.name || 'Home Cook',
           cookEmail: foodItem.cook?.email || '',
-          quantity,
+          quantity: clampedQty,
         },
-      ]
-    })
+      ],
+    }))
+    showToast(`Added "${foodItem.name}" to cart!`)
+    return true
   }
 
   const removeFromCart = (foodId) => {
-    setCart((prev) => prev.filter((item) => item.foodId !== foodId))
+    if (!userCartKey) return
+    setCartsByUser((prev) => ({
+      ...prev,
+      [userCartKey]: (prev[userCartKey] || []).filter((item) => item.foodId !== foodId),
+    }))
     showToast('Item removed from cart', 'info')
   }
 
   const updateCartQuantity = (foodId, delta) => {
-    setCart((prev) =>
-      prev
+    if (!userCartKey) return
+    const liveFood = foods.find((f) => f.id === foodId)
+    const maxQty =
+      liveFood && Number(liveFood.availableQuantity) > 0
+        ? Number(liveFood.availableQuantity)
+        : Infinity
+
+    setCartsByUser((prev) => ({
+      ...prev,
+      [userCartKey]: (prev[userCartKey] || [])
         .map((item) => {
           if (item.foodId === foodId) {
-            const newQty = item.quantity + delta
+            const newQty = Math.min(maxQty, item.quantity + delta)
             return newQty > 0 ? { ...item, quantity: newQty } : null
           }
           return item
         })
-        .filter(Boolean)
-    )
+        .filter(Boolean),
+    }))
   }
 
-  const clearCart = () => setCart([])
+  const clearCart = () => {
+    if (!userCartKey) return
+    setCartsByUser((prev) => ({
+      ...prev,
+      [userCartKey]: [],
+    }))
+  }
+
+  const addStayToCart = (stayItem) => {
+    if (!userCartKey) {
+      showToast('Please login first to add a stay to your cart.', 'error')
+      return false
+    }
+    const currentStays = stayCartsByUser[userCartKey] || []
+    if (currentStays.some((item) => item.stayId === stayItem.id)) {
+      showToast(`"${stayItem.name}" is already in your cart`, 'info')
+      return true
+    }
+    setStayCartsByUser((prev) => ({
+      ...prev,
+      [userCartKey]: [
+        ...(prev[userCartKey] || []),
+        {
+          stayId: stayItem.id,
+          name: stayItem.name,
+          location: stayItem.location,
+          city: stayItem.city,
+          rent: stayItem.rent,
+          deposit: stayItem.deposit || stayItem.rent * 2,
+          type: stayItem.type,
+          image: stayItem.image,
+          ownerName: stayItem.owner?.name || 'Property Owner',
+          ownerEmail: stayItem.owner?.email || '',
+        },
+      ],
+    }))
+    showToast(`Added "${stayItem.name}" to cart!`)
+    return true
+  }
+
+  const removeStayFromCart = (stayId) => {
+    if (!userCartKey) return
+    setStayCartsByUser((prev) => ({
+      ...prev,
+      [userCartKey]: (prev[userCartKey] || []).filter((item) => item.stayId !== stayId),
+    }))
+    showToast('Stay removed from cart', 'info')
+  }
+
+  const clearStayCart = () => {
+    if (!userCartKey) return
+    setStayCartsByUser((prev) => ({
+      ...prev,
+      [userCartKey]: [],
+    }))
+  }
 
   // --- Order & Booking Functions ---
   const placeFoodOrder = async ({ customer, deliveryType, address, contactNumber, timeSlot, notes }) => {
@@ -222,6 +332,12 @@ export function AppProvider({ children }) {
     })
 
     setStayBookings((prev) => [newBooking, ...prev])
+    if (userCartKey) {
+      setStayCartsByUser((prev) => ({
+        ...prev,
+        [userCartKey]: (prev[userCartKey] || []).filter((item) => item.stayId !== stay.id),
+      }))
+    }
     showToast('Booking request submitted! Status: Pending review by owner.')
     return newBooking
   }
@@ -320,6 +436,7 @@ export function AppProvider({ children }) {
         stays,
         foods,
         cart,
+        stayCart,
         stayBookings: visibleBookings,
         foodOrders: visibleOrders,
         loadingCatalog,
@@ -329,6 +446,9 @@ export function AppProvider({ children }) {
         removeFromCart,
         updateCartQuantity,
         clearCart,
+        addStayToCart,
+        removeStayFromCart,
+        clearStayCart,
         placeFoodOrder,
         cancelFoodOrder,
         updateFoodOrderStatus,

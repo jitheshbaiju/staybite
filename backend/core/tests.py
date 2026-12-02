@@ -81,6 +81,21 @@ class StayBiteApiTests(APITestCase):
         self.assertNotEqual(user.password, 'Password123!')
         self.assertTrue(user.check_password('Password123!'))
 
+        for role, email in (('Home Cook', 'newcook@example.com'), ('Property Owner', 'newowner@example.com')):
+            role_res = self.client.post(
+                '/api/auth/register/',
+                {
+                    'name': f'Test {role}',
+                    'email': email,
+                    'phone': '+91 9888877778',
+                    'password': 'Password123!',
+                    'role': role,
+                },
+                format='json',
+            )
+            self.assertEqual(role_res.status_code, status.HTTP_201_CREATED)
+            self.assertEqual(role_res.data['user']['role'], role)
+
     def test_owner_can_create_stay_and_customer_can_book(self):
         self._auth('host@example.com', 'StrongPass123!', 'Property Owner')
         stay_res = self.client.post(
@@ -177,6 +192,23 @@ class StayBiteApiTests(APITestCase):
         self.assertGreaterEqual(len(allowed.data), 4)
         self.assertTrue(Stay.objects.exists())
         self.assertTrue(FoodItem.objects.exists())
+
+    def test_unified_login_works_for_all_roles_without_role_param(self):
+        credentials = [
+            ('cust@example.com', 'StrongPass123!', 'Customer'),
+            ('chef@example.com', 'StrongPass123!', 'Home Cook'),
+            ('host@example.com', 'StrongPass123!', 'Property Owner'),
+            ('super@example.com', 'AdminStrongPass123!', 'Admin'),
+        ]
+        for email, password, expected_role in credentials:
+            res = self.client.post(
+                '/api/auth/login/',
+                {'email': email, 'password': password},
+                format='json',
+            )
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+            self.assertEqual(res.data['user']['role'], expected_role)
+            self.assertIn('access', res.data)
 
     def test_health_and_spa_routes_available(self):
         health = self.client.get('/api/health/')
