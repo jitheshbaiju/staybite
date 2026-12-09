@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { useAuth } from './AuthContext'
 import { apiRequest } from '../services/api'
 
@@ -12,7 +12,6 @@ export function AppProvider({ children }) {
   const [stayBookings, setStayBookings] = useState([])
   const [foodOrders, setFoodOrders] = useState([])
   const [loadingCatalog, setLoadingCatalog] = useState(true)
-  const catalogRequestId = useRef(0)
 
   const [cartsByUser, setCartsByUser] = useState(() => {
     try {
@@ -64,33 +63,20 @@ export function AppProvider({ children }) {
     }
   }, [stayCartsByUser])
 
-  const fetchCatalog = useCallback(
-    () =>
-      Promise.all([
-        apiRequest('/stays/', { auth: isAuthenticated }),
-        apiRequest('/foods/', { auth: isAuthenticated }),
-      ]),
-    [isAuthenticated]
-  )
-
   const loadCatalog = useCallback(async () => {
-    const requestId = ++catalogRequestId.current
     try {
-      const [staysData, foodsData] = await fetchCatalog()
-      if (requestId === catalogRequestId.current) {
-        setStays(Array.isArray(staysData) ? staysData : [])
-        setFoods(Array.isArray(foodsData) ? foodsData : [])
-      }
+      const [staysData, foodsData] = await Promise.all([
+        apiRequest('/stays/', { auth: false }),
+        apiRequest('/foods/', { auth: false }),
+      ])
+      setStays(Array.isArray(staysData) ? staysData : [])
+      setFoods(Array.isArray(foodsData) ? foodsData : [])
     } catch (err) {
-      if (requestId === catalogRequestId.current) {
-        console.error('Failed to load catalog:', err)
-      }
+      console.error('Failed to load catalog:', err)
     } finally {
-      if (requestId === catalogRequestId.current) {
-        setLoadingCatalog(false)
-      }
+      setLoadingCatalog(false)
     }
-  }, [fetchCatalog])
+  }, [])
 
   const loadUserActivity = useCallback(async () => {
     if (!isAuthenticated || !currentUser) {
@@ -112,28 +98,23 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     let active = true
-    const requestId = ++catalogRequestId.current
-    fetchCatalog()
+    Promise.all([
+      apiRequest('/stays/', { auth: false }),
+      apiRequest('/foods/', { auth: false }),
+    ])
       .then(([staysData, foodsData]) => {
-        if (!active || requestId !== catalogRequestId.current) return
+        if (!active) return
         setStays(Array.isArray(staysData) ? staysData : [])
         setFoods(Array.isArray(foodsData) ? foodsData : [])
       })
-      .catch((err) => {
-        if (active && requestId === catalogRequestId.current) {
-          console.error('Failed to load catalog:', err)
-        }
-      })
+      .catch((err) => console.error('Failed to load catalog:', err))
       .finally(() => {
-        if (active && requestId === catalogRequestId.current) {
-          setLoadingCatalog(false)
-        }
+        if (active) setLoadingCatalog(false)
       })
     return () => {
       active = false
-      catalogRequestId.current += 1
     }
-  }, [fetchCatalog])
+  }, [])
 
   useEffect(() => {
     if (!isAuthenticated || !currentUser) return
@@ -163,8 +144,19 @@ export function AppProvider({ children }) {
     const currentUserCart = cartsByUser[userCartKey] || []
     const existing = currentUserCart.find((item) => item.foodId === foodItem.id)
     if (existing) {
-      showToast(`"${foodItem.name}" is already in your cart`, 'info')
-      return false
+      if (existing.quantity >= maxQty) {
+        showToast(`Maximum available quantity (${maxQty}) already in cart`, 'info')
+        return false
+      }
+      const nextQty = Math.min(maxQty, existing.quantity + qtyToAdd)
+      setCartsByUser((prev) => ({
+        ...prev,
+        [userCartKey]: (prev[userCartKey] || []).map((item) =>
+          item.foodId === foodItem.id ? { ...item, quantity: nextQty } : item
+        ),
+      }))
+      showToast(`Increased quantity of "${foodItem.name}" in cart`)
+      return true
     }
 
     const clampedQty = Math.min(maxQty, qtyToAdd)
@@ -227,21 +219,9 @@ export function AppProvider({ children }) {
     }))
   }
 
-  const hasActiveStayBooking = (stayId) =>
-    stayBookings.some(
-      (booking) =>
-        booking.stayId === stayId &&
-        booking.customerEmail?.toLowerCase() === currentUser?.email?.toLowerCase() &&
-        ['Pending', 'Accepted'].includes(booking.status)
-    )
-
   const addStayToCart = (stayItem) => {
     if (!userCartKey) {
       showToast('Please login first to add a stay to your cart.', 'error')
-      return false
-    }
-    if (hasActiveStayBooking(stayItem.id)) {
-      showToast(`You already have an active booking for "${stayItem.name}"`, 'info')
       return false
     }
     const currentStays = stayCartsByUser[userCartKey] || []
@@ -324,11 +304,6 @@ export function AppProvider({ children }) {
     }
   }
 
-  const deleteFoodOrder = async (orderId) => {
-    await apiRequest(`/admin/orders/${orderId}/`, { method: 'DELETE' })
-    setFoodOrders((prev) => prev.filter((order) => order.id !== orderId))
-  }
-
   const updateFoodOrderStatus = async (orderId, newStatus) => {
     try {
       const updated = await apiRequest(`/orders/${orderId}/status/`, {
@@ -343,10 +318,6 @@ export function AppProvider({ children }) {
   }
 
   const createStayBooking = async ({ stay, checkInDate, duration, occupants, specialRequests, customer }) => {
-    if (hasActiveStayBooking(stay.id)) {
-      throw new Error('You already have an active booking for this stay.')
-    }
-
     const newBooking = await apiRequest('/bookings/', {
       method: 'POST',
       body: {
@@ -382,11 +353,6 @@ export function AppProvider({ children }) {
     } catch (err) {
       showToast(err.message || 'Could not cancel booking', 'error')
     }
-  }
-
-  const deleteStayBooking = async (bookingId) => {
-    await apiRequest(`/admin/bookings/${bookingId}/`, { method: 'DELETE' })
-    setStayBookings((prev) => prev.filter((booking) => booking.id !== bookingId))
   }
 
   const updateStayBookingStatus = async (bookingId, newStatus) => {
@@ -483,14 +449,11 @@ export function AppProvider({ children }) {
         addStayToCart,
         removeStayFromCart,
         clearStayCart,
-        hasActiveStayBooking,
         placeFoodOrder,
         cancelFoodOrder,
-        deleteFoodOrder,
         updateFoodOrderStatus,
         createStayBooking,
         cancelStayBooking,
-        deleteStayBooking,
         updateStayBookingStatus,
         addStay,
         updateStay,
@@ -498,7 +461,6 @@ export function AppProvider({ children }) {
         addFood,
         updateFood,
         deleteFood,
-        refreshUserActivity: loadUserActivity,
         refreshData,
         resetDemoData: refreshData,
       }}

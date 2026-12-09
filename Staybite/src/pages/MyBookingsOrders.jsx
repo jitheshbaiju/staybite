@@ -95,29 +95,15 @@ export default function MyBookingsOrders() {
                   <div className="history-card-footer">
                     <span className="booked-date-hint">Requested on {bk.createdAt}</span>
 
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    {bk.status === 'Pending' && (
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline"
-                        onClick={() => startChatWithHost({ bookingId: bk.id })}
-                        disabled={currentUser?.role !== 'Customer' || bk.status !== 'Accepted'}
+                        className="btn btn-sm btn-outline text-danger"
+                        onClick={() => cancelStayBooking(bk.id)}
                       >
-                        {currentUser?.role === 'Customer' && bk.status === 'Accepted'
-                          ? '💬 Chat with Owner'
-                          : 'Customer chat after confirmation'}
+                        Cancel Request
                       </button>
-
-                      {currentUser?.role === 'Customer' &&
-                        ['Pending', 'Accepted'].includes(bk.status) && (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline text-danger"
-                          onClick={() => cancelStayBooking(bk.id)}
-                        >
-                          Cancel Request
-                        </button>
-                      )}
-                    </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -185,23 +171,20 @@ export default function MyBookingsOrders() {
                       <button
                         type="button"
                         className="btn btn-sm btn-outline"
-                        onClick={() => startChatWithHost({ orderId: ord.id })}
-                        disabled={
-                          currentUser?.role !== 'Customer' ||
-                          !['Accepted', 'Preparing', 'Ready for Delivery', 'Delivered'].includes(
-                            ord.status
-                          )
+                        onClick={() =>
+                          startChatWithHost({
+                            hostName: ord.items?.[0]?.cookName || 'Home Cook',
+                            hostEmail: ord.cookEmail || 'cook@staybite.demo',
+                            customer: currentUser,
+                            orderId: ord.id,
+                            foodItem: ord.items?.[0]
+                          })
                         }
                       >
-                        {currentUser?.role === 'Customer' &&
-                        ['Accepted', 'Preparing', 'Ready for Delivery', 'Delivered'].includes(
-                          ord.status
-                        )
-                          ? '💬 Chat with Host'
-                          : 'Customer chat after confirmation'}
+                        💬 Chat with Host
                       </button>
 
-                      {currentUser?.role === 'Customer' && ord.status === 'Pending' && (
+                      {ord.status === 'Pending' && (
                         <button
                           type="button"
                           className="btn btn-sm btn-outline text-danger"

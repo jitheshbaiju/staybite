@@ -1,5 +1,3 @@
-from datetime import date
-
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils import timezone
@@ -7,19 +5,14 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsAdminRole
-
-from .models import ChatConversation, ChatMessage, FoodItem, FoodOrder, Stay, StayBooking, UserFeedback
+from .models import ChatConversation, ChatMessage, FoodItem, FoodOrder, Stay, StayBooking
 from .serializers import (
     ChatConversationSerializer,
     ChatMessageSerializer,
     FoodItemSerializer,
     FoodOrderSerializer,
-    PublicFoodItemSerializer,
-    PublicStaySerializer,
     StayBookingSerializer,
     StaySerializer,
-    UserFeedbackSerializer,
 )
 
 User = get_user_model()
@@ -27,27 +20,6 @@ User = get_user_model()
 
 def _is_admin(user) -> bool:
     return bool(user and user.is_authenticated and (user.role == 'Admin' or user.is_superuser))
-
-
-CONFIRMED_FOOD_ORDER_STATUSES = ('Accepted', 'Preparing', 'Ready for Delivery', 'Delivered')
-
-
-def _is_confirmed_host_conversation(conversation) -> bool:
-    if conversation.booking_id:
-        return StayBooking.objects.filter(
-            code=conversation.booking_id,
-            status='Accepted',
-            customer_email__iexact=conversation.customer_email,
-            owner_email__iexact=conversation.host_email,
-        ).exists()
-    if conversation.order_id:
-        return FoodOrder.objects.filter(
-            code=conversation.order_id,
-            status__in=CONFIRMED_FOOD_ORDER_STATUSES,
-            customer_email__iexact=conversation.customer_email,
-            cook_email__iexact=conversation.host_email,
-        ).exists()
-    return False
 
 
 class HealthView(APIView):
@@ -65,13 +37,12 @@ class StayListCreateView(APIView):
 
     def get(self, request):
         stays = Stay.objects.all()
-        serializer = StaySerializer if request.user.is_authenticated else PublicStaySerializer
-        return Response(serializer(stays, many=True).data)
+        return Response(StaySerializer(stays, many=True).data)
 
     def post(self, request):
-        if request.user.role != 'Property Owner':
+        if not (_is_admin(request.user) or request.user.role == 'Property Owner'):
             return Response(
-                {'detail': 'Only Property Owners can list accommodations.'},
+                {'detail': 'Only Property Owners or Admins can list accommodations.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -108,7 +79,10 @@ class StayListCreateView(APIView):
 
 
 class StayDetailView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [permissions.AllowAny()]
+        return [permissions.IsAuthenticated()]
 
     def _get_object(self, code):
         try:
@@ -127,10 +101,7 @@ class StayDetailView(APIView):
         if not stay:
             return Response({'detail': 'Stay not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        if (
-            request.user.role != 'Property Owner'
-            or stay.owner_email.lower() != request.user.email.lower()
-        ):
+        if not (_is_admin(request.user) or stay.owner_email.lower() == request.user.email.lower()):
             return Response({'detail': 'Not authorized to update this property.'}, status=status.HTTP_403_FORBIDDEN)
 
         data = request.data
@@ -163,13 +134,7 @@ class StayDetailView(APIView):
         if not stay:
             return Response({'detail': 'Stay not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        if not (
-            _is_admin(request.user)
-            or (
-                request.user.role == 'Property Owner'
-                and stay.owner_email.lower() == request.user.email.lower()
-            )
-        ):
+        if not (_is_admin(request.user) or stay.owner_email.lower() == request.user.email.lower()):
             return Response({'detail': 'Not authorized to delete this property.'}, status=status.HTTP_403_FORBIDDEN)
 
         stay.delete()
@@ -184,13 +149,12 @@ class FoodListCreateView(APIView):
 
     def get(self, request):
         foods = FoodItem.objects.all()
-        serializer = FoodItemSerializer if request.user.is_authenticated else PublicFoodItemSerializer
-        return Response(serializer(foods, many=True).data)
+        return Response(FoodItemSerializer(foods, many=True).data)
 
     def post(self, request):
-        if request.user.role != 'Home Cook':
+        if not (_is_admin(request.user) or request.user.role == 'Home Cook'):
             return Response(
-                {'detail': 'Only Home Cooks can add dishes.'},
+                {'detail': 'Only Home Cooks or Admins can add dishes.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -223,7 +187,10 @@ class FoodListCreateView(APIView):
 
 
 class FoodDetailView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [permissions.AllowAny()]
+        return [permissions.IsAuthenticated()]
 
     def _get_object(self, code):
         try:
@@ -242,7 +209,7 @@ class FoodDetailView(APIView):
         if not food:
             return Response({'detail': 'Dish not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        if request.user.role != 'Home Cook' or food.cook_email.lower() != request.user.email.lower():
+        if not (_is_admin(request.user) or food.cook_email.lower() == request.user.email.lower()):
             return Response({'detail': 'Not authorized to update this dish.'}, status=status.HTTP_403_FORBIDDEN)
 
         data = request.data
@@ -270,13 +237,7 @@ class FoodDetailView(APIView):
         if not food:
             return Response({'detail': 'Dish not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        if not (
-            _is_admin(request.user)
-            or (
-                request.user.role == 'Home Cook'
-                and food.cook_email.lower() == request.user.email.lower()
-            )
-        ):
+        if not (_is_admin(request.user) or food.cook_email.lower() == request.user.email.lower()):
             return Response({'detail': 'Not authorized to delete this dish.'}, status=status.HTTP_403_FORBIDDEN)
 
         food.delete()
@@ -299,11 +260,6 @@ class StayBookingListCreateView(APIView):
         return Response(StayBookingSerializer(qs, many=True).data)
 
     def post(self, request):
-        if request.user.role != 'Customer':
-            return Response(
-                {'detail': 'Only customers can create stay bookings.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
         data = request.data
         stay_code = data.get('stayId')
         try:
@@ -321,34 +277,6 @@ class StayBookingListCreateView(APIView):
         if not check_in_date or not customer_phone:
             return Response(
                 {'detail': 'Check-in date and contact phone are required.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        try:
-            parsed_check_in_date = date.fromisoformat(check_in_date)
-        except ValueError:
-            return Response(
-                {'detail': 'Check-in date must be a valid ISO date (YYYY-MM-DD).'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if parsed_check_in_date.isoformat() != check_in_date:
-            return Response(
-                {'detail': 'Check-in date must use the YYYY-MM-DD format.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if parsed_check_in_date < timezone.localdate():
-            return Response(
-                {'detail': 'Check-in date cannot be in the past.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if StayBooking.objects.filter(
-            customer_user=request.user,
-            stay_code=stay.code,
-            status__in=('Pending', 'Accepted'),
-        ).exists():
-            return Response(
-                {'detail': 'You already have an active booking for this stay.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -384,16 +312,10 @@ class StayBookingStatusView(APIView):
 
         new_status = request.data.get('status')
         user = request.user
-        is_owner = (
-            user.role == 'Property Owner'
-            and booking.owner_email.lower() == user.email.lower()
-        )
-        is_customer = (
-            user.role == 'Customer'
-            and booking.customer_email.lower() == user.email.lower()
-        )
+        is_owner = booking.owner_email.lower() == user.email.lower()
+        is_customer = booking.customer_email.lower() == user.email.lower()
 
-        if is_owner:
+        if _is_admin(user) or is_owner:
             if new_status not in ('Accepted', 'Rejected', 'Cancelled', 'Pending'):
                 return Response({'detail': 'Invalid booking status.'}, status=status.HTTP_400_BAD_REQUEST)
         elif is_customer and new_status == 'Cancelled':
@@ -404,20 +326,6 @@ class StayBookingStatusView(APIView):
         booking.status = new_status
         booking.save(update_fields=['status'])
         return Response(StayBookingSerializer(booking).data)
-
-
-class AdminStayBookingDeleteView(APIView):
-    permission_classes = [IsAdminRole]
-
-    def delete(self, request, code):
-        try:
-            booking = StayBooking.objects.get(code=code)
-        except StayBooking.DoesNotExist:
-            return Response({'detail': 'Booking not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-        ChatConversation.objects.filter(booking_id=booking.code).delete()
-        booking.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class FoodOrderListCreateView(APIView):
@@ -436,11 +344,6 @@ class FoodOrderListCreateView(APIView):
         return Response(FoodOrderSerializer(qs, many=True).data)
 
     def post(self, request):
-        if request.user.role != 'Customer':
-            return Response(
-                {'detail': 'Only customers can place food orders.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
         data = request.data
         raw_items = data.get('items') or []
         if not raw_items:
@@ -509,8 +412,8 @@ class FoodOrderStatusView(APIView):
 
         new_status = request.data.get('status')
         user = request.user
-        is_cook = user.role == 'Home Cook' and order.cook_email.lower() == user.email.lower()
-        is_customer = user.role == 'Customer' and order.customer_email.lower() == user.email.lower()
+        is_cook = order.cook_email.lower() == user.email.lower()
+        is_customer = order.customer_email.lower() == user.email.lower()
 
         allowed_statuses = (
             'Pending',
@@ -521,7 +424,7 @@ class FoodOrderStatusView(APIView):
             'Rejected',
             'Cancelled',
         )
-        if is_cook:
+        if _is_admin(user) or is_cook:
             if new_status not in allowed_statuses:
                 return Response({'detail': 'Invalid order status.'}, status=status.HTTP_400_BAD_REQUEST)
         elif is_customer and new_status == 'Cancelled' and order.status == 'Pending':
@@ -534,53 +437,8 @@ class FoodOrderStatusView(APIView):
         return Response(FoodOrderSerializer(order).data)
 
 
-class AdminFoodOrderDeleteView(APIView):
-    permission_classes = [IsAdminRole]
-
-    def delete(self, request, code):
-        try:
-            order = FoodOrder.objects.get(code=code)
-        except FoodOrder.DoesNotExist:
-            return Response({'detail': 'Order not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-        ChatConversation.objects.filter(order_id=order.code).delete()
-        order.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-class UserFeedbackListCreateView(APIView):
-    def get_permissions(self):
-        if self.request.method == 'POST':
-            return [permissions.AllowAny()]
-        return [IsAdminRole()]
-
-    def get(self, request):
-        items = UserFeedback.objects.all()
-        return Response(UserFeedbackSerializer(items, many=True).data)
-
-    def post(self, request):
-        serializer = UserFeedbackSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        submitter = request.user if request.user.is_authenticated else None
-        item = serializer.save(submitted_by=submitter)
-        return Response(UserFeedbackSerializer(item).data, status=status.HTTP_201_CREATED)
-
-
-class UserFeedbackDetailView(APIView):
-    permission_classes = [IsAdminRole]
-
-    def delete(self, request, pk):
-        try:
-            item = UserFeedback.objects.get(pk=pk)
-        except UserFeedback.DoesNotExist:
-            return Response({'detail': 'Feedback not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-        item.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-
 class VerifiedHostsListView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]
 
     def get(self, request):
         cooks = User.objects.filter(role='Home Cook', is_active=True)
@@ -629,14 +487,15 @@ class ChatListView(APIView):
 
     def get(self, request):
         user = request.user
+        if user.role == 'Property Owner':
+            return Response([], status=status.HTTP_200_OK)
         if _is_admin(user):
             qs = ChatConversation.objects.all()
         else:
             qs = ChatConversation.objects.filter(
                 Q(customer_email__iexact=user.email) | Q(host_email__iexact=user.email)
             )
-        confirmed_conversations = [conv for conv in qs if _is_confirmed_host_conversation(conv)]
-        return Response(ChatConversationSerializer(confirmed_conversations, many=True).data)
+        return Response(ChatConversationSerializer(qs, many=True).data)
 
 
 class ChatStartView(APIView):
@@ -644,92 +503,25 @@ class ChatStartView(APIView):
 
     def post(self, request):
         user = request.user
-        if user.role != 'Customer':
+        if user.role == 'Property Owner':
             return Response(
-                {'detail': 'Only customers can start direct host chats.'},
+                {'detail': 'Property Owner accounts cannot access food host chat.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         data = request.data
-        order_id = str(data.get('orderId') or '').strip()
-        booking_id = str(data.get('bookingId') or '').strip()
-        if bool(order_id) == bool(booking_id):
-            return Response(
-                {'detail': 'Provide exactly one confirmed orderId or bookingId.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        host_email = str(data.get('hostEmail') or '').strip().lower()
+        host_name = str(data.get('hostName') or 'Food Host').strip()
+        food_item = data.get('foodItem')
+        order_id = data.get('orderId')
 
-        order = None
-        booking = None
-        food_item = None
-        if order_id:
-            order = FoodOrder.objects.filter(
-                code=order_id,
-                customer_user=user,
-                status__in=CONFIRMED_FOOD_ORDER_STATUSES,
-            ).first()
-            if not order:
-                return Response(
-                    {'detail': 'Direct chat is available after the food order is confirmed.'},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-            host_email = order.cook_email.strip().lower()
-            if not host_email:
-                return Response(
-                    {'detail': 'The confirmed order has no assigned food host.'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            host_user = User.objects.filter(email__iexact=host_email).first()
-            host_name = (
-                host_user.name
-                if host_user
-                else next(
-                    (
-                        item.get('cookName')
-                        for item in order.items
-                        if isinstance(item, dict) and item.get('cookName')
-                    ),
-                    'Home Cook',
-                )
-            )
-            first_item = next(
-                (item for item in order.items if isinstance(item, dict) and item.get('name')),
-                None,
-            )
-            if first_item:
-                food_item = {'name': first_item['name'], 'price': first_item.get('price')}
-            conv_filter = {'order_id': order.code}
-        else:
-            booking = StayBooking.objects.filter(
-                code=booking_id,
-                customer_user=user,
-                status='Accepted',
-            ).first()
-            if not booking:
-                return Response(
-                    {'detail': 'Direct chat is available after the stay booking is accepted.'},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-            host_email = booking.owner_email.strip().lower()
-            if not host_email:
-                return Response(
-                    {'detail': 'The confirmed booking has no assigned property owner.'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            stay = Stay.objects.filter(code=booking.stay_code).first()
-            host_user = User.objects.filter(email__iexact=host_email).first()
-            host_name = (
-                (stay.owner_name if stay else '')
-                or (host_user.name if host_user else '')
-                or 'Stay Owner'
-            )
-            conv_filter = {'booking_id': booking.code}
+        if not host_email:
+            return Response({'detail': 'hostEmail is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
         conv = ChatConversation.objects.filter(
             type='host',
             host_email__iexact=host_email,
             customer_email__iexact=user.email,
-            **conv_filter,
         ).first()
 
         now_str = timezone.localtime().strftime('%I:%M %p')
@@ -742,8 +534,7 @@ class ChatStartView(APIView):
                 customer_name=user.name,
                 customer_email=user.email,
                 food_item=food_item,
-                order_id=order.code if order else None,
-                booking_id=booking.code if booking else '',
+                order_id=order_id,
                 online=True,
                 last_active='Online now',
                 unread_by_customer=0,
@@ -751,14 +542,14 @@ class ChatStartView(APIView):
                 last_message=(
                     f"Inquiry regarding {food_item['name']}"
                     if isinstance(food_item, dict) and food_item.get('name')
-                    else f'Conversation about {booking.stay_name}'
+                    else 'Started conversation with food host'
                 ),
             )
             ChatMessage.objects.create(
                 conversation=conv,
                 sender_type='system',
                 sender_name='StayBite',
-                text=f'Private conversation started with {host_name} after confirmation.',
+                text=f'Private conversation started with {host_name}. Ask about food availability, ingredients, spice customization, or order timing.',
                 timestamp=now_str,
                 food_context=(
                     f"{food_item['name']} (₹{food_item.get('price', '')})"
@@ -785,22 +576,18 @@ class ChatSendMessageView(APIView):
         user = request.user
         is_customer = conv.customer_email.lower() == user.email.lower()
         is_host = conv.host_email.lower() == user.email.lower()
-        if not _is_confirmed_host_conversation(conv):
-            return Response(
-                {'detail': 'Direct chat is unavailable because its order or booking is not confirmed.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        if not (
-            (is_customer and user.role == 'Customer')
-            or (is_host and user.role in ('Home Cook', 'Property Owner'))
-        ):
+        if not (_is_admin(user) or is_customer or is_host):
             return Response({'detail': 'Not authorized in this conversation.'}, status=status.HTTP_403_FORBIDDEN)
 
         text = str(request.data.get('text') or '').strip()
         if not text:
             return Response({'detail': 'Message text cannot be empty.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        sender_type = 'host' if is_host and not is_customer else 'customer'
+        requested_type = request.data.get('senderType')
+        if requested_type == 'host' and (is_host or _is_admin(user)):
+            sender_type = 'host'
+        else:
+            sender_type = 'host' if (is_host and not is_customer) else 'customer'
 
         now_str = timezone.localtime().strftime('%I:%M %p')
         msg = ChatMessage.objects.create(
@@ -839,21 +626,13 @@ class ChatMarkReadView(APIView):
 
         user = request.user
         if not (
-            conv.customer_email.lower() == user.email.lower()
+            _is_admin(user)
+            or conv.customer_email.lower() == user.email.lower()
             or conv.host_email.lower() == user.email.lower()
         ):
             return Response({'detail': 'Not authorized.'}, status=status.HTTP_403_FORBIDDEN)
-        if not _is_confirmed_host_conversation(conv):
-            return Response(
-                {'detail': 'Direct chat is unavailable because its order or booking is not confirmed.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
 
-        reader_type = (
-            'host'
-            if conv.host_email.lower() == user.email.lower()
-            else request.data.get('readerType', 'customer')
-        )
+        reader_type = request.data.get('readerType', 'customer')
         if reader_type == 'host':
             conv.unread_by_host = 0
         else:

@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useApp } from '../context/AppContext'
-import { apiRequest } from '../services/api'
 
 /* ── tiny helpers ───────────────────────────────────────────────── */
 function ConfirmModal({ message, onConfirm, onCancel }) {
@@ -18,28 +17,115 @@ function ConfirmModal({ message, onConfirm, onCancel }) {
   )
 }
 
+function EditUserModal({ user, onSave, onClose }) {
+  const [form, setForm] = useState({ name: user.name, email: user.email, phone: user.phone || '', role: user.role })
+  const set = (k, v) => setForm((p) => ({ ...p, [k]: v }))
+  return (
+    <div className="admin-modal-overlay" onClick={onClose}>
+      <div className="admin-modal-card admin-modal-wide" onClick={(e) => e.stopPropagation()}>
+        <h3 className="admin-modal-title">✏️ Edit User</h3>
+        <div className="admin-edit-form">
+          <label>Full Name</label>
+          <input className="form-input" value={form.name} onChange={(e) => set('name', e.target.value)} />
+          <label>Email</label>
+          <input className="form-input" value={form.email} onChange={(e) => set('email', e.target.value)} />
+          <label>Phone</label>
+          <input className="form-input" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
+          <label>Role</label>
+          <select className="form-select" value={form.role} onChange={(e) => set('role', e.target.value)}>
+            <option>Customer</option>
+            <option>Home Cook</option>
+            <option>Property Owner</option>
+            <option>Admin</option>
+          </select>
+        </div>
+        <div className="admin-modal-actions">
+          <button type="button" className="btn btn-sm btn-outline" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => onSave(form)}>Save Changes</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function EditStayModal({ stay, onSave, onClose }) {
+  const [form, setForm] = useState({ name: stay.name, location: stay.location, type: stay.type, rent: stay.rent, gender: stay.gender || 'Any' })
+  const set = (k, v) => setForm((p) => ({ ...p, [k]: v }))
+  return (
+    <div className="admin-modal-overlay" onClick={onClose}>
+      <div className="admin-modal-card admin-modal-wide" onClick={(e) => e.stopPropagation()}>
+        <h3 className="admin-modal-title">✏️ Edit Stay Property</h3>
+        <div className="admin-edit-form">
+          <label>Property Name</label>
+          <input className="form-input" value={form.name} onChange={(e) => set('name', e.target.value)} />
+          <label>Location</label>
+          <input className="form-input" value={form.location} onChange={(e) => set('location', e.target.value)} />
+          <label>Type</label>
+          <select className="form-select" value={form.type} onChange={(e) => set('type', e.target.value)}>
+            <option>PG</option><option>Hostel</option><option>Shared Room</option>
+            <option>Single Room</option><option>House</option><option>Apartment</option>
+          </select>
+          <label>Monthly Rent (₹)</label>
+          <input className="form-input" type="number" value={form.rent} onChange={(e) => set('rent', Number(e.target.value))} />
+          <label>Gender Preference</label>
+          <select className="form-select" value={form.gender} onChange={(e) => set('gender', e.target.value)}>
+            <option>Any</option><option>Male</option><option>Female</option>
+          </select>
+        </div>
+        <div className="admin-modal-actions">
+          <button type="button" className="btn btn-sm btn-outline" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => onSave(form)}>Save Changes</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function EditFoodModal({ food, onSave, onClose }) {
+  const [form, setForm] = useState({ name: food.name, category: food.category, foodType: food.foodType, price: food.price, availableQuantity: food.availableQuantity || 10 })
+  const set = (k, v) => setForm((p) => ({ ...p, [k]: v }))
+  return (
+    <div className="admin-modal-overlay" onClick={onClose}>
+      <div className="admin-modal-card admin-modal-wide" onClick={(e) => e.stopPropagation()}>
+        <h3 className="admin-modal-title">✏️ Edit Food Dish</h3>
+        <div className="admin-edit-form">
+          <label>Dish Name</label>
+          <input className="form-input" value={form.name} onChange={(e) => set('name', e.target.value)} />
+          <label>Category</label>
+          <select className="form-select" value={form.category} onChange={(e) => set('category', e.target.value)}>
+            <option>Breakfast</option><option>Lunch</option><option>Dinner</option>
+            <option>Snacks</option><option>Beverages</option>
+          </select>
+          <label>Food Type</label>
+          <select className="form-select" value={form.foodType} onChange={(e) => set('foodType', e.target.value)}>
+            <option>Vegetarian</option><option>Non-Vegetarian</option>
+          </select>
+          <label>Price (₹)</label>
+          <input className="form-input" type="number" value={form.price} onChange={(e) => set('price', Number(e.target.value))} />
+          <label>Available Quantity</label>
+          <input className="form-input" type="number" value={form.availableQuantity} onChange={(e) => set('availableQuantity', Number(e.target.value))} />
+        </div>
+        <div className="admin-modal-actions">
+          <button type="button" className="btn btn-sm btn-outline" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => onSave(form)}>Save Changes</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /* ── Main Admin Dashboard ────────────────────────────────────────── */
 export default function AdminDashboard() {
-  const { users, adminDeleteUser, refreshUsers } = useAuth()
-  const {
-    stays,
-    foods,
-    stayBookings,
-    foodOrders,
-    deleteStay,
-    deleteFood,
-    deleteStayBooking,
-    deleteFoodOrder,
-    refreshData,
-    showToast,
-  } = useApp()
+  const { users, adminUpdateUser, adminDeleteUser, refreshUsers } = useAuth()
+  const { stays, foods, stayBookings, foodOrders, deleteStay, updateStay, deleteFood, updateFood, refreshData, showToast } = useApp()
 
   const [activeTab, setActiveTab] = useState('overview')
 
   // Modal state
   const [confirmDelete, setConfirmDelete] = useState(null) // { type, id, label }
-  const [feedbackItems, setFeedbackItems] = useState(null)
-  const [feedbackError, setFeedbackError] = useState('')
+  const [editUser, setEditUser] = useState(null)
+  const [editStay, setEditStay] = useState(null)
+  const [editFood, setEditFood] = useState(null)
 
   // Filter helpers
   const customers = users.filter((u) => u.role === 'Customer')
@@ -54,26 +140,6 @@ export default function AdminDashboard() {
   const totalFoods = foods.length
   const totalBookings = stayBookings.length
   const totalOrders = foodOrders.length
-  const totalFeedback = feedbackItems?.length || 0
-
-  useEffect(() => {
-    if (activeTab !== 'feedback') return
-    let active = true
-    apiRequest('/feedback/')
-      .then((items) => {
-        if (active) setFeedbackItems(Array.isArray(items) ? items : [])
-      })
-      .catch((err) => {
-        if (active) {
-          const message = err.message || 'Could not load complaints and feedback.'
-          setFeedbackError(message)
-          showToast(message, 'error')
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [activeTab, showToast])
 
   /* ── Delete handlers ── */
   const requestDelete = (type, id, label) => setConfirmDelete({ type, id, label })
@@ -85,17 +151,42 @@ export default function AdminDashboard() {
       if (type === 'user') await adminDeleteUser(id)
       if (type === 'stay') await deleteStay(id)
       if (type === 'food') await deleteFood(id)
-      if (type === 'booking') await deleteStayBooking(id)
-      if (type === 'order') await deleteFoodOrder(id)
-      if (type === 'feedback') {
-        await apiRequest(`/feedback/${id}/`, { method: 'DELETE' })
-        setFeedbackItems((prev) => prev.filter((item) => item.id !== id))
-      }
       showToast(`"${label}" has been removed.`, 'success')
     } catch (err) {
       showToast(err.message || `Failed to delete "${label}".`, 'error')
     } finally {
       setConfirmDelete(null)
+    }
+  }
+
+  /* ── Save handlers ── */
+  const saveUser = async (form) => {
+    try {
+      await adminUpdateUser(editUser.id, form)
+      showToast(`User "${form.name}" updated successfully.`, 'success')
+      setEditUser(null)
+    } catch (err) {
+      showToast(err.message || 'Failed to update user.', 'error')
+    }
+  }
+
+  const saveStay = async (form) => {
+    try {
+      await updateStay(editStay.id, form)
+      showToast(`Property "${form.name}" updated successfully.`, 'success')
+      setEditStay(null)
+    } catch (err) {
+      showToast(err.message || 'Failed to update property.', 'error')
+    }
+  }
+
+  const saveFood = async (form) => {
+    try {
+      await updateFood(editFood.id, form)
+      showToast(`Dish "${form.name}" updated successfully.`, 'success')
+      setEditFood(null)
+    } catch (err) {
+      showToast(err.message || 'Failed to update dish.', 'error')
     }
   }
 
@@ -118,14 +209,17 @@ export default function AdminDashboard() {
           onCancel={() => setConfirmDelete(null)}
         />
       )}
+      {editUser && <EditUserModal user={editUser} onSave={saveUser} onClose={() => setEditUser(null)} />}
+      {editStay && <EditStayModal stay={editStay} onSave={saveStay} onClose={() => setEditStay(null)} />}
+      {editFood && <EditFoodModal food={editFood} onSave={saveFood} onClose={() => setEditFood(null)} />}
 
       {/* Banner */}
       <div className="dashboard-welcome-banner bg-navy-banner">
         <div>
-          <span className="role-tag-pill">Admin Portal</span>
+          <span className="role-tag-pill">Super Admin Portal</span>
           <h1 className="welcome-name text-white">StayBite System Administration</h1>
           <p className="welcome-sub text-light">
-            Review and remove registered users, listings, bookings, orders, complaints, and feedback.
+            Manage registered users, home cooks, property owners, stay listings, and food menu dishes.
           </p>
         </div>
         <div>
@@ -170,19 +264,12 @@ export default function AdminDashboard() {
           { id: 'foods',     icon: '🍲', label: `Food (${totalFoods})` },
           { id: 'bookings',  icon: '📋', label: `Bookings (${totalBookings})` },
           { id: 'orders',    icon: '🛵', label: `Orders (${totalOrders})` },
-          { id: 'feedback',  icon: '💬', label: `Complaints & Feedback (${totalFeedback})` },
         ].map(({ id, icon, label }) => (
           <button
             key={id}
             type="button"
             className={`tab-toggle-btn ${activeTab === id ? 'active' : ''}`}
-            onClick={() => {
-              if (id === 'feedback' && activeTab !== id) {
-                setFeedbackItems(null)
-                setFeedbackError('')
-              }
-              setActiveTab(id)
-            }}
+            onClick={() => setActiveTab(id)}
           >
             {icon} {label}
           </button>
@@ -200,7 +287,7 @@ export default function AdminDashboard() {
               <li>✓ Zero Brokerage Booking Engine Online</li>
               <li>✓ Home Cook Order Management Active</li>
               <li>✓ Responsive Layout across Mobile, Tablet, and Desktop</li>
-              <li>✓ Administrator access is limited to viewing and deleting records</li>
+              <li>✓ Admin can Edit &amp; Remove all Users, Properties, and Food Dishes</li>
             </ul>
           </div>
           <div className="overview-card">
@@ -254,7 +341,6 @@ export default function AdminDashboard() {
                   <th>Email</th>
                   <th>Phone</th>
                   <th>Role</th>
-                  <th>Profile Details</th>
                   <th>Joined</th>
                   <th>Actions</th>
                 </tr>
@@ -267,12 +353,17 @@ export default function AdminDashboard() {
                     <td>{u.email}</td>
                     <td>{u.phone || '—'}</td>
                     <td><span className="role-tag-pill">{u.role}</span></td>
-                    <td>
-                      {[u.kitchenName, u.businessName, u.location, u.bio].filter(Boolean).join(' · ') || '—'}
-                    </td>
                     <td className="text-muted small">{u.createdAt || '—'}</td>
                     <td>
                       <div className="admin-action-btns">
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-outline"
+                          onClick={() => setEditUser(u)}
+                          title="Edit user details"
+                        >
+                          ✏️ Edit
+                        </button>
                         {u.role !== 'Admin' && (
                           <button
                             type="button"
@@ -319,13 +410,16 @@ export default function AdminDashboard() {
                   <td>{s.location}</td>
                   <td>{s.type} · {s.gender}</td>
                   <td className="font-bold text-navy">₹{s.rent?.toLocaleString()}</td>
-                  <td>
-                    {s.owner?.name}
-                    <div className="text-muted small">{s.owner?.email}</div>
-                    <div className="text-muted small">{s.owner?.phone}</div>
-                  </td>
+                  <td>{s.owner?.name}<div className="text-muted small">{s.owner?.phone}</div></td>
                   <td>
                     <div className="admin-action-btns">
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-outline"
+                        onClick={() => setEditStay(s)}
+                      >
+                        ✏️ Edit
+                      </button>
                       <button
                         type="button"
                         className="btn btn-xs btn-outline text-danger"
@@ -372,14 +466,16 @@ export default function AdminDashboard() {
                   </td>
                   <td className="font-bold text-navy">₹{f.price}</td>
                   <td>{f.availableQuantity ?? '—'}</td>
-                  <td>
-                    {f.cook?.name}
-                    <div className="text-muted small">{f.cook?.email}</div>
-                    <div className="text-muted small">{f.cook?.phone}</div>
-                    <div className="text-muted small">{f.cook?.location}</div>
-                  </td>
+                  <td>{f.cook?.name}<div className="text-muted small">{f.cook?.location}</div></td>
                   <td>
                     <div className="admin-action-btns">
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-outline"
+                        onClick={() => setEditFood(f)}
+                      >
+                        ✏️ Edit
+                      </button>
                       <button
                         type="button"
                         className="btn btn-xs btn-outline text-danger"
@@ -407,13 +503,9 @@ export default function AdminDashboard() {
                 <th>Property</th>
                 <th>Tenant Name</th>
                 <th>Phone</th>
-                <th>Email</th>
-                <th>Owner Email</th>
                 <th>Check-in</th>
                 <th>Duration</th>
-                <th>Special Request</th>
                 <th>Status</th>
-                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -423,22 +515,10 @@ export default function AdminDashboard() {
                   <td>{b.stayName}</td>
                   <td>{b.customerName}</td>
                   <td>{b.customerPhone}</td>
-                  <td>{b.customerEmail}</td>
-                  <td>{b.ownerEmail || '—'}</td>
                   <td>{b.checkInDate}</td>
                   <td>{b.duration}</td>
-                  <td>{b.specialRequests || '—'}</td>
                   <td>
                     <span className={`badge-status-${b.status?.toLowerCase()}`}>{b.status}</span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-outline text-danger"
-                      onClick={() => requestDelete('booking', b.id, `Booking #${b.id}`)}
-                    >
-                      🗑️ Delete
-                    </button>
                   </td>
                 </tr>
               ))}
@@ -456,13 +536,10 @@ export default function AdminDashboard() {
               <tr>
                 <th>Order ID</th>
                 <th>Customer</th>
-                <th>Customer Email</th>
                 <th>Dishes</th>
-                <th>Cook Email</th>
-                <th>Order Details</th>
+                <th>Delivery</th>
                 <th>Total (₹)</th>
                 <th>Status</th>
-                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -470,81 +547,17 @@ export default function AdminDashboard() {
                 <tr key={o.id}>
                   <td><strong>#{o.id}</strong></td>
                   <td>{o.customerName}<div className="text-muted small">📞 {o.contactNumber}</div></td>
-                  <td>{o.customerEmail}</td>
                   <td>{o.items?.map((it) => `${it.quantity}× ${it.name}`).join(', ')}</td>
-                  <td>{o.cookEmail || '—'}</td>
-                  <td>
-                    {o.deliveryType} · {o.timeSlot}
-                    <div className="text-muted small">{o.address || 'No delivery address'}</div>
-                    {o.notes && <div className="text-muted small">Note: {o.notes}</div>}
-                  </td>
+                  <td>{o.deliveryType}</td>
                   <td className="font-bold text-navy">₹{o.totalAmount}</td>
                   <td>
                     <span className={`badge-status-${o.status?.toLowerCase()}`}>{o.status}</span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-outline text-danger"
-                      onClick={() => requestDelete('order', o.id, `Order #${o.id}`)}
-                    >
-                      🗑️ Delete
-                    </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           {foodOrders.length === 0 && <p className="admin-empty-note">No food orders yet.</p>}
-        </div>
-      )}
-
-      {/* ── Tab: Complaints & Feedback ── */}
-      {activeTab === 'feedback' && (
-        <div className="dashboard-table-wrapper mt-3">
-          <table className="dashboard-table">
-            <thead>
-              <tr>
-                <th>Type</th>
-                <th>Submitted By</th>
-                <th>Subject</th>
-                <th>Message</th>
-                <th>Submitted</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {feedbackItems?.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.category}</td>
-                  <td>
-                    <strong>{item.name}</strong>
-                    <div className="text-muted small">{item.email}</div>
-                    {item.phone && <div className="text-muted small">{item.phone}</div>}
-                  </td>
-                  <td>{item.subject}</td>
-                  <td className="admin-feedback-message">{item.message}</td>
-                  <td className="text-muted small">{item.createdAt}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-outline text-danger"
-                      onClick={() => requestDelete('feedback', item.id, item.subject)}
-                    >
-                      🗑️ Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {feedbackItems === null && !feedbackError && (
-            <p className="admin-empty-note">Loading complaints and feedback…</p>
-          )}
-          {feedbackError && <p className="admin-empty-note">{feedbackError}</p>}
-          {feedbackItems && feedbackItems.length === 0 && !feedbackError && (
-            <p className="admin-empty-note">No complaints or feedback have been submitted.</p>
-          )}
         </div>
       )}
     </div>

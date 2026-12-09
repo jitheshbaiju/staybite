@@ -3,9 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "frontend": "npm --prefix Staybite run dev",
-    "backend": "backend\\.venv\\Scripts\\python.exe backend\\manage.py runserver 127.0.0.1:8000",
+    "dev": "npm --prefix Staybite run dev",
     "build": "npm --prefix Staybite run build",
     "preview": "npm --prefix Staybite run preview"
   }

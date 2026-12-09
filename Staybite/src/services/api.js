@@ -1,4 +1,4 @@
-const DEFAULT_API = '/api'
+const DEFAULT_API = import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : '/api'
 const API_BASE = (import.meta.env.VITE_API_URL || DEFAULT_API).replace(/\/+$/, '')
 
 const ACCESS_KEY = 'staybite_access_token'
@@ -69,16 +69,6 @@ async function refreshAccessToken() {
   return refreshPromise
 }
 
-async function performFetch(url, options) {
-  try {
-    return await fetch(url, options)
-  } catch {
-    throw new Error(
-      `Cannot connect to StayBite server (${API_BASE}). Make sure the Django backend is running or check your API URL.`
-    )
-  }
-}
-
 export async function apiRequest(path, { method = 'GET', body, auth = true } = {}) {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
   const headers = {}
@@ -92,7 +82,7 @@ export async function apiRequest(path, { method = 'GET', body, auth = true } = {
     }
   }
 
-  let res = await performFetch(`${API_BASE}${normalizedPath}`, {
+  let res = await fetch(`${API_BASE}${normalizedPath}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -102,7 +92,7 @@ export async function apiRequest(path, { method = 'GET', body, auth = true } = {
     const newAccess = await refreshAccessToken()
     if (newAccess) {
       headers.Authorization = `Bearer ${newAccess}`
-      res = await performFetch(`${API_BASE}${normalizedPath}`, {
+      res = await fetch(`${API_BASE}${normalizedPath}`, {
         method,
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,

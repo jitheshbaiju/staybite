@@ -3,20 +3,12 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 
 export default function StayCard({ stay }) {
-  const { addStayToCart, hasActiveStayBooking, showToast, stayCart } = useApp()
+  const { addStayToCart, showToast } = useApp()
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
   if (!stay) return null
-
-  const isInCart = stayCart.some((item) => item.stayId === stay.id)
-  const hasActiveBooking = hasActiveStayBooking(stay.id)
-  const isUnavailable = isInCart || hasActiveBooking
-  const extraFacilities = Math.max(
-    0,
-    (stay.facilityCount ?? stay.facilities?.length ?? 0) - (stay.facilities?.length ?? 0)
-  )
 
   const handleAddStayToCart = () => {
     if (!isAuthenticated) {
@@ -76,8 +68,8 @@ export default function StayCard({ stay }) {
                 {facility}
               </span>
             ))}
-            {extraFacilities > 0 && (
-              <span className="facility-pill-more">+{extraFacilities} more</span>
+            {stay.facilities.length > 3 && (
+              <span className="facility-pill-more">+{stay.facilities.length - 3} more</span>
             )}
           </div>
         )}
@@ -91,33 +83,19 @@ export default function StayCard({ stay }) {
           </div>
 
           <div className="stay-card-actions">
-            <Link
-              to={isAuthenticated ? `/accommodation/${stay.id}` : '/login'}
-              state={isAuthenticated ? undefined : { from: { pathname: `/accommodation/${stay.id}` } }}
-              className="btn btn-sm btn-outline"
-            >
-              {isAuthenticated ? 'Details' : 'Login for details'}
+            <Link to={`/accommodation/${stay.id}`} className="btn btn-sm btn-outline">
+              Details
             </Link>
-            {isAuthenticated && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline"
-                  onClick={handleAddStayToCart}
-                  disabled={isUnavailable}
-                >
-                  {isInCart ? 'In Cart' : hasActiveBooking ? 'Already Booked' : 'Add to Cart'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={() => navigate(`/book-stay/${stay.id}`)}
-                  disabled={isUnavailable}
-                >
-                  {hasActiveBooking ? 'Already Booked' : isInCart ? 'In Cart' : 'Book'}
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              onClick={handleAddStayToCart}
+            >
+              Add to Cart
+            </button>
+            <Link to={`/book-stay/${stay.id}`} className="btn btn-sm btn-primary">
+              Book
+            </Link>
           </div>
         </div>
       </div>

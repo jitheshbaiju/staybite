@@ -1,7 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { getBotReply } from '../data/ChatbotReplies'
 import { useAuth } from './AuthContext'
-import { useApp } from './AppContext'
 import { apiRequest } from '../services/api'
 
 const ChatContext = createContext(null)
@@ -25,7 +24,7 @@ const BOT_CONVERSATION = {
       id: 'msg-b1',
       senderType: 'bot',
       senderName: 'StayBite Bot',
-      text: "Welcome to StayBite! Ask me about stays, homemade food, delivery charges, or order tracking. Direct host chat becomes available after your order or booking is confirmed.",
+      text: "Welcome to StayBite! How can I help you? You can ask about today's homemade food, delivery charges, or chat with our verified home cooks directly.",
       timestamp: '10:00 AM',
     },
   ],
@@ -33,51 +32,57 @@ const BOT_CONVERSATION = {
 
 export function ChatProvider({ children }) {
   const { currentUser, isAuthenticated } = useAuth()
-  const { stays, stayBookings, foodOrders, refreshUserActivity, showToast } = useApp()
+
+  const [verifiedHosts, setVerifiedHosts] = useState([])
   const [botConversation, setBotConversation] = useState(BOT_CONVERSATION)
   const [hostConversations, setHostConversations] = useState([])
   const [activeConversationId, setActiveConversationId] = useState('conv-bot')
   const [isWidgetOpen, setIsWidgetOpen] = useState(false)
 
-  const loadChats = useCallback(async () => {
-    if (!isAuthenticated || !currentUser) return
-    try {
-      const [list] = await Promise.all([apiRequest('/chats/'), refreshUserActivity()])
-      setHostConversations(Array.isArray(list) ? list : [])
-    } catch (err) {
-      console.error('Failed to load chats:', err)
+  useEffect(() => {
+    let active = true
+    apiRequest('/hosts/', { auth: false })
+      .then((list) => {
+        if (active && Array.isArray(list)) setVerifiedHosts(list)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
     }
-  }, [isAuthenticated, currentUser, refreshUserActivity])
+  }, [])
+
+  const loadChats = useCallback(async () => {
+    if (!isAuthenticated || !currentUser || currentUser.role === 'Property Owner') {
+      setHostConversations([])
+      return
+    }
+    try {
+      const list = await apiRequest('/chats/')
+      setHostConversations(Array.isArray(list) ? list : [])
+    } catch {
+      setHostConversations([])
+    }
+  }, [isAuthenticated, currentUser])
 
   useEffect(() => {
-    if (!isAuthenticated || !currentUser) return
+    if (!isAuthenticated || !currentUser || currentUser.role === 'Property Owner') return
     let active = true
-    Promise.all([apiRequest('/chats/'), refreshUserActivity()])
-      .then(([list]) => {
+    apiRequest('/chats/')
+      .then((list) => {
         if (active) setHostConversations(Array.isArray(list) ? list : [])
       })
-      .catch((err) => {
-        if (active) console.error('Failed to load chats:', err)
+      .catch(() => {
+        if (active) setHostConversations([])
       })
     return () => {
       active = false
     }
-  }, [isAuthenticated, currentUser, refreshUserActivity])
+  }, [isAuthenticated, currentUser])
 
-  const authorizedConversations =
-    isAuthenticated && currentUser
-      ? hostConversations.filter(
-          (conversation) =>
-            conversation.customerEmail?.toLowerCase() === currentUser.email?.toLowerCase() ||
-            conversation.hostEmail?.toLowerCase() === currentUser.email?.toLowerCase()
-        )
-      : []
-  const conversations = [botConversation, ...authorizedConversations]
-  const resolvedActiveConversationId = conversations.some(
-    (conversation) => conversation.id === activeConversationId
-  )
-    ? activeConversationId
-    : 'conv-bot'
+  const conversations =
+    isAuthenticated && currentUser && currentUser.role !== 'Property Owner'
+      ? [botConversation, ...hostConversations]
+      : [botConversation]
 
   const openWidget = () => setIsWidgetOpen(true)
   const closeWidget = () => setIsWidgetOpen(false)
@@ -111,34 +116,28 @@ export function ChatProvider({ children }) {
           method: 'POST',
           body: { readerType },
         })
-      } catch (err) {
-        console.error('Failed to mark chat as read:', err)
+      } catch {
+        // ignore read sync error
       }
     },
     [hostConversations]
   )
 
-  const selectConversation = useCallback(
-    (convId) => {
-      setActiveConversationId(convId)
-      const conversation = hostConversations.find((item) => item.id === convId)
-      const isHost = conversation?.hostEmail?.toLowerCase() === currentUser?.email?.toLowerCase()
-      markAsRead(convId, isHost ? 'host' : 'customer')
-    },
-    [hostConversations, currentUser, markAsRead]
-  )
+  const selectConversation = (convId) => {
+    setActiveConversationId(convId)
+    markAsRead(convId, 'customer')
+  }
 
-  const startChatWithHost = async ({ orderId, bookingId }, { openWidget = true } = {}) => {
-    if (!isAuthenticated || currentUser?.role !== 'Customer') {
-      showToast('Direct host chat is available to customers after confirmation.', 'info')
-      return null
-    }
+  const startChatWithHost = async ({ hostName, hostEmail, foodItem, orderId }) => {
+    if (!isAuthenticated) return null
     try {
       const conv = await apiRequest('/chats/start/', {
         method: 'POST',
         body: {
+          hostName,
+          hostEmail,
+          foodItem: foodItem ? { name: foodItem.name, price: foodItem.price } : null,
           orderId: orderId || null,
-          bookingId: bookingId || null,
         },
       })
 
@@ -149,70 +148,12 @@ export function ChatProvider({ children }) {
       })
 
       setActiveConversationId(conv.id)
-      if (openWidget) setIsWidgetOpen(true)
+      setIsWidgetOpen(true)
       return conv
     } catch (err) {
       console.error('Failed to start chat:', err)
-      showToast(err.message || 'Direct chat is not available for this order or booking.', 'error')
       return null
     }
-  }
-
-  const confirmedChatTargets =
-    isAuthenticated && currentUser?.role === 'Customer'
-      ? [
-          ...stayBookings
-            .filter(
-              (booking) =>
-                booking.status === 'Accepted' &&
-                booking.ownerEmail &&
-                booking.customerEmail?.toLowerCase() === currentUser.email?.toLowerCase()
-            )
-            .map((booking) => ({
-              key: `stay-${booking.id}`,
-              type: 'stay',
-              bookingId: booking.id,
-              hostName:
-                stays.find((stay) => stay.id === booking.stayId)?.owner?.name || 'Stay Owner',
-              hostEmail: booking.ownerEmail,
-              referenceName: booking.stayName,
-            })),
-          ...foodOrders
-            .filter(
-              (order) =>
-                ['Accepted', 'Preparing', 'Ready for Delivery', 'Delivered'].includes(order.status) &&
-                order.cookEmail &&
-                order.customerEmail?.toLowerCase() === currentUser.email?.toLowerCase()
-            )
-            .map((order) => {
-              const firstItem = order.items?.[0]
-              return {
-                key: `food-${order.id}`,
-                type: 'food',
-                orderId: order.id,
-                hostName: firstItem?.cookName || 'Home Cook',
-                hostEmail: order.cookEmail,
-                foodItem: firstItem,
-                referenceName:
-                  order.items?.map((item) => `${item.quantity}x ${item.name}`).join(', ') ||
-                  'Food order',
-              }
-            }),
-        ]
-      : []
-
-  const openConfirmedChat = async (target, { openWidget = true } = {}) => {
-    const existing = authorizedConversations.find((conversation) =>
-      target.bookingId
-        ? conversation.bookingId === target.bookingId
-        : conversation.orderId === target.orderId
-    )
-    if (existing) {
-      selectConversation(existing.id)
-      if (openWidget) setIsWidgetOpen(true)
-      return existing
-    }
-    return startChatWithHost(target, { openWidget })
   }
 
   const sendMessage = async ({ conversationId, senderType, senderName, text, foodContext }) => {
@@ -256,11 +197,6 @@ export function ChatProvider({ children }) {
       return
     }
 
-    if (!isAuthenticated) {
-      showToast('Please sign in to use direct host chat.', 'info')
-      return
-    }
-
     try {
       const res = await apiRequest(`/chats/${conversationId}/messages/`, {
         method: 'POST',
@@ -277,7 +213,6 @@ export function ChatProvider({ children }) {
       }
     } catch (err) {
       console.error('Failed to send message:', err)
-      showToast(err.message || 'Message could not be sent.', 'error')
     }
   }
 
@@ -291,14 +226,13 @@ export function ChatProvider({ children }) {
   }
 
   const activeConversation =
-    conversations.find((c) => c.id === resolvedActiveConversationId) || conversations[0]
+    conversations.find((c) => c.id === activeConversationId) || conversations[0]
 
   return (
     <ChatContext.Provider
       value={{
         conversations,
-        confirmedChatTargets,
-        activeConversationId: resolvedActiveConversationId,
+        activeConversationId,
         activeConversation,
         isWidgetOpen,
         openWidget,
@@ -306,10 +240,10 @@ export function ChatProvider({ children }) {
         toggleWidget,
         selectConversation,
         startChatWithHost,
-        openConfirmedChat,
         sendMessage,
         replyAsHost,
         markAsRead,
+        verifiedHosts,
         refreshChats: loadChats,
       }}
     >

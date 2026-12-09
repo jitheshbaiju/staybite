@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { useAuth } from '../context/AuthContext'
-import { apiRequest } from '../services/api'
 
 const FAQS = [
   {
@@ -13,7 +11,7 @@ const FAQS = [
   },
   {
     q: 'Can I request customized meals (e.g. Jain food, less oil, less spicy)?',
-    a: 'Yes! Add special cooking instructions when placing an order. For general questions, use the chatbot; direct host chat is available after your order is accepted.'
+    a: 'Yes! When placing an order on StayBite, you can leave special cooking instructions or contact the home cook directly with specific dietary preferences.'
   },
   {
     q: 'How do I register as a Home Cook or Property Owner?',
@@ -22,41 +20,17 @@ const FAQS = [
 ]
 
 export default function Contact() {
-  const { currentUser, isAuthenticated } = useAuth()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [category, setCategory] = useState('Feedback')
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [submitted, setSubmitted] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [submitError, setSubmitError] = useState('')
   const [openFaq, setOpenFaq] = useState(null)
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault()
-    setSubmitting(true)
-    setSubmitError('')
-    try {
-      await apiRequest('/feedback/', {
-        method: 'POST',
-        auth: isAuthenticated,
-        body: {
-          name: name || currentUser?.name || '',
-          email: email || currentUser?.email || '',
-          phone: phone || currentUser?.phone || '',
-          category,
-          subject,
-          message,
-        },
-      })
-      setSubmitted(true)
-    } catch (err) {
-      setSubmitError(err.message || 'Your message could not be submitted. Please try again.')
-    } finally {
-      setSubmitting(false)
-    }
+    setSubmitted(true)
   }
 
   const toggleFaq = (idx) => {
@@ -87,8 +61,7 @@ export default function Contact() {
               <div className="success-check-circle">✓</div>
               <h4 className="font-bold text-lg mb-1">Message Submitted Successfully!</h4>
               <p>
-                Thank you, <strong>{name}</strong>. Your {category.toLowerCase()} about "
-                <em>{subject || 'General inquiry'}</em>" has been recorded for the StayBite support team.
+                Thank you, <strong>{name}</strong>. Your inquiry regarding "<em>{subject || 'General inquiry'}</em>" has been logged in our demo system. Our student support team will reach you at <strong>{email}</strong>.
               </p>
               <button
                 type="button"
@@ -98,7 +71,6 @@ export default function Contact() {
                   setName('')
                   setEmail('')
                   setPhone('')
-                  setCategory('Feedback')
                   setSubject('')
                   setMessage('')
                 }}
@@ -148,32 +120,17 @@ export default function Contact() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Message Type</label>
-                  <select
+                  <label className="form-label">Subject</label>
+                  <input
+                    type="text"
                     className="form-control"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                  >
-                    <option>Complaint</option>
-                    <option>Feedback</option>
-                    <option>General Inquiry</option>
-                  </select>
+                    placeholder="e.g. Booking inquiry or Food partner"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    required
+                  />
                 </div>
               </div>
-
-              <div className="form-group">
-                <label className="form-label">Subject</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="e.g. Booking inquiry or Food partner"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  required
-                />
-              </div>
-
-              {submitError && <div className="alert-box alert-error">{submitError}</div>}
 
               <div className="form-group">
                 <label className="form-label">Your Message</label>
@@ -187,8 +144,8 @@ export default function Contact() {
                 ></textarea>
               </div>
 
-              <button type="submit" className="btn btn-primary btn-lg w-full" disabled={submitting}>
-                {submitting ? 'Submitting…' : 'Submit Message'}
+              <button type="submit" className="btn btn-primary btn-lg w-full">
+                Submit Message
               </button>
             </form>
           )}

@@ -4,21 +4,13 @@ import { useAuth } from '../context/AuthContext'
 import { useApp } from '../context/AppContext'
 import EmptyState from '../components/EmptyState'
 
-function getLocalDateString() {
-  const today = new Date()
-  const month = String(today.getMonth() + 1).padStart(2, '0')
-  const day = String(today.getDate()).padStart(2, '0')
-  return `${today.getFullYear()}-${month}-${day}`
-}
-
 export default function StayBooking() {
   const { id } = useParams()
-  const { stays, stayCart, removeStayFromCart, createStayBooking, hasActiveStayBooking } = useApp()
+  const { stays, createStayBooking } = useApp()
   const { currentUser } = useAuth()
   const navigate = useNavigate()
 
   const stay = stays.find((s) => s.id === id)
-  const hasExistingBooking = hasActiveStayBooking(id)
 
   const [customerName, setCustomerName] = useState(currentUser?.name || '')
   const [customerPhone, setCustomerPhone] = useState(currentUser?.phone || '')
@@ -44,46 +36,6 @@ export default function StayBooking() {
     )
   }
 
-  if (stayCart.some((item) => item.stayId === id)) {
-    return (
-      <div className="page-container py-8">
-        <EmptyState
-          title="Stay Is in Your Cart"
-          description="Remove this stay from your cart before booking it."
-          actionText="Browse Stays"
-          actionLink="/accommodation"
-        />
-        <div className="text-center mt-3">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => removeStayFromCart(id)}
-          >
-            Remove from Cart to Book
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  if (hasExistingBooking) {
-    return (
-      <div className="page-container py-8">
-        <EmptyState
-          title="Stay Already Booked"
-          description="You already have an active booking for this accommodation. Cancel it before booking this stay again."
-          actionText="Browse Stays"
-          actionLink="/accommodation"
-        />
-        <div className="text-center mt-3">
-          <Link to="/my-bookings-orders" className="btn btn-outline">
-            View My Bookings
-          </Link>
-        </div>
-      </div>
-    )
-  }
-
   const monthlyRent = stay.rent
   const securityDeposit = stay.deposit || stay.rent * 2
 
@@ -101,10 +53,6 @@ export default function StayBooking() {
     }
     if (!checkInDate) {
       setError('Please choose your expected check-in date.')
-      return
-    }
-    if (checkInDate < getLocalDateString()) {
-      setError('Check-in date cannot be in the past.')
       return
     }
 
@@ -253,7 +201,6 @@ export default function StayBooking() {
                   type="date"
                   className="form-control"
                   value={checkInDate}
-                  min={getLocalDateString()}
                   onChange={(e) => setCheckInDate(e.target.value)}
                   required
                 />

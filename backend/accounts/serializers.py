@@ -95,3 +95,21 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ['name', 'phone', 'bio', 'kitchenName', 'businessName', 'location']
+
+
+class AdminUserUpdateSerializer(serializers.ModelSerializer):
+    kitchenName = serializers.CharField(source='kitchen_name', required=False, allow_blank=True)
+    businessName = serializers.CharField(source='business_name', required=False, allow_blank=True)
+
+    class Meta:
+        model = User
+        fields = ['name', 'email', 'phone', 'role', 'bio', 'kitchenName', 'businessName', 'location']
+
+    def validate_email(self, value):
+        cleaned = value.strip().lower()
+        qs = User.objects.filter(email__iexact=cleaned)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('Another account already uses this email.')
+        return cleaned
