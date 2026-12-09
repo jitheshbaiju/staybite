@@ -3,13 +3,14 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 
 export default function FoodCard({ food }) {
-  const { addToCart, showToast } = useApp()
+  const { addToCart, cart, showToast } = useApp()
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
   if (!food) return null
 
+  const isInCart = cart.some((item) => item.foodId === food.id)
   const handleAddClick = () => {
     if (!isAuthenticated) {
       showToast('Please login first to add food to your cart.', 'info')
@@ -50,7 +51,12 @@ export default function FoodCard({ food }) {
       {/* Food Content */}
       <div className="food-card-body">
         <h3 className="food-card-title" title={food.name}>
-          <Link to={`/food/${food.id}`}>{food.name}</Link>
+          <Link
+            to={isAuthenticated ? `/food/${food.id}` : '/login'}
+            state={isAuthenticated ? undefined : { from: { pathname: `/food/${food.id}` } }}
+          >
+            {food.name}
+          </Link>
         </h3>
 
         <div className="food-card-cook-info">
@@ -76,16 +82,23 @@ export default function FoodCard({ food }) {
           </div>
 
           <div className="food-card-actions">
-            <Link to={`/food/${food.id}`} className="btn btn-sm btn-outline">
-              Details
-            </Link>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={handleAddClick}
+            <Link
+              to={isAuthenticated ? `/food/${food.id}` : '/login'}
+              state={isAuthenticated ? undefined : { from: { pathname: `/food/${food.id}` } }}
+              className="btn btn-sm btn-outline"
             >
-              Add to Cart
-            </button>
+              {isAuthenticated ? 'Details' : 'Login for details'}
+            </Link>
+            {isAuthenticated && (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={handleAddClick}
+                disabled={isInCart}
+              >
+                {isInCart ? 'In Cart' : 'Add to Cart'}
+              </button>
+            )}
           </div>
         </div>
       </div>

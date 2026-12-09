@@ -2,21 +2,26 @@ import { useState } from 'react'
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
+import { useChat } from '../context/ChatContext'
 import EmptyState from '../components/EmptyState'
 
 export default function StayDetails() {
   const { id } = useParams()
-  const { stays, addStayToCart, showToast } = useApp()
-  const { isAuthenticated } = useAuth()
+  const { stays, stayBookings, stayCart, addStayToCart, hasActiveStayBooking, showToast } = useApp()
+  const { currentUser, isAuthenticated } = useAuth()
+  const { startChatWithHost } = useChat()
   const navigate = useNavigate()
   const location = useLocation()
 
   const stay = stays.find((s) => s.id === id)
+  const isInCart = stayCart.some((item) => item.stayId === id)
+  const hasActiveBooking = hasActiveStayBooking(id)
+  const confirmedBooking = stayBookings.find(
+    (booking) => booking.stayId === id && booking.status === 'Accepted'
+  )
+  const isUnavailable = isInCart || hasActiveBooking
 
   const [activeImageIndex, setActiveImageIndex] = useState(0)
-  const [showContactModal, setShowContactModal] = useState(false)
-  const [contactSuccess, setContactSuccess] = useState(false)
-  const [inquiryMsg, setInquiryMsg] = useState('')
 
   if (!stay) {
     return (
@@ -42,23 +47,14 @@ export default function StayDetails() {
     addStayToCart(stay)
   }
 
-  const handleOpenContact = () => {
+  const handleChatWithOwner = () => {
     if (!isAuthenticated) {
-      showToast('Please login first to contact the property owner.', 'info')
+      showToast('Please login first to chat with the property owner.', 'info')
       navigate('/login', { state: { from: location } })
       return
     }
-    setShowContactModal(true)
-  }
-
-  const handleInquirySubmit = (e) => {
-    e.preventDefault()
-    setContactSuccess(true)
-    setTimeout(() => {
-      setShowContactModal(false)
-      setContactSuccess(false)
-      setInquiryMsg('')
-    }, 2500)
+    if (!confirmedBooking) return
+    startChatWithHost({ bookingId: confirmedBooking.id })
   }
 
   return (
@@ -209,24 +205,37 @@ export default function StayDetails() {
               </div>
             </div>
 
-            <Link to={`/book-stay/${stay.id}`} className="btn btn-primary w-full btn-lg">
-              Book Accommodation Request
-            </Link>
+            <button
+              type="button"
+              className="btn btn-primary w-full btn-lg"
+              onClick={() => navigate(`/book-stay/${stay.id}`)}
+              disabled={isUnavailable}
+            >
+              {hasActiveBooking
+                ? 'Already Booked'
+                : isInCart
+                  ? 'In Cart'
+                  : 'Book Accommodation Request'}
+            </button>
 
             <button
               type="button"
               className="btn btn-teal w-full mt-2"
               onClick={handleAddStayToCart}
+              disabled={isUnavailable}
             >
-              Add Stay to Cart
+              {hasActiveBooking ? 'Already Booked' : isInCart ? 'In Cart' : 'Add Stay to Cart'}
             </button>
 
             <button
               type="button"
               className="btn btn-outline w-full mt-2"
-              onClick={handleOpenContact}
+              onClick={handleChatWithOwner}
+              disabled={!confirmedBooking || currentUser?.role !== 'Customer'}
             >
-              Contact Property Owner
+              {confirmedBooking && currentUser?.role === 'Customer'
+                ? 'Chat with Property Owner'
+                : 'Chat available to customers after confirmation'}
             </button>
           </div>
 
@@ -263,61 +272,6 @@ export default function StayDetails() {
         </div>
       </div>
 
-      {/* Contact Owner Demo Modal */}
-      {showContactModal && (
-        <div className="modal-overlay">
-          <div className="modal-dialog">
-            <div className="modal-header">
-              <h3 className="modal-title">Contact {stay.owner?.name || 'Property Owner'}</h3>
-              <button
-                type="button"
-                className="modal-close-btn"
-                onClick={() => setShowContactModal(false)}
-              >
-                &times;
-              </button>
-            </div>
-            <form onSubmit={handleInquirySubmit} className="modal-body">
-              <div className="owner-quick-info-box">
-                <p><strong>Property:</strong> {stay.name}</p>
-                <p><strong>Owner Phone:</strong> {stay.owner?.phone || '+91 98765 43210'}</p>
-                <p><strong>Owner Email:</strong> {stay.owner?.email || 'owner@staybite.demo'}</p>
-              </div>
-
-              <div className="form-group mt-3">
-                <label className="form-label">Send a direct message / question</label>
-                <textarea
-                  className="form-control"
-                  rows="3"
-                  placeholder="Ask about room availability, visiting timings, food choices..."
-                  value={inquiryMsg}
-                  onChange={(e) => setInquiryMsg(e.target.value)}
-                  required
-                ></textarea>
-              </div>
-
-              {contactSuccess && (
-                <div className="alert-box alert-success mt-2">
-                  Message sent to {stay.owner?.name}! The host will respond shortly via phone/email.
-                </div>
-              )}
-
-              <div className="modal-actions mt-3">
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={() => setShowContactModal(false)}
-                >
-                  Close
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Send Message
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

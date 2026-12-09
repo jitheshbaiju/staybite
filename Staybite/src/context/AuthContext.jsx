@@ -121,18 +121,6 @@ export function AuthProvider({ children }) {
     return updated
   }
 
-  const adminUpdateUser = async (userId, updatedFields) => {
-    const updated = await apiRequest(`/admin/users/${userId}/`, {
-      method: 'PATCH',
-      body: updatedFields,
-    })
-    setUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)))
-    if (currentUser?.id === userId) {
-      setCurrentUser(updated)
-    }
-    return updated
-  }
-
   const adminDeleteUser = async (userId) => {
     await apiRequest(`/admin/users/${userId}/`, {
       method: 'DELETE',
@@ -153,7 +141,6 @@ export function AuthProvider({ children }) {
         register,
         logout,
         updateProfile,
-        adminUpdateUser,
         adminDeleteUser,
         refreshUsers: loadAdminUsers,
         isAuthenticated: !!currentUser,

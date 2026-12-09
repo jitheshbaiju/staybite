@@ -16,6 +16,7 @@ export default function Login() {
   const [showForgotModal, setShowForgotModal] = useState(false)
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotMsg, setForgotMsg] = useState('')
+  const isAdminLogin = new URLSearchParams(location.search).get('role') === 'Admin'
 
   const from = location.state?.from?.pathname || null
 
@@ -35,10 +36,12 @@ export default function Login() {
 
     setSubmitting(true)
     try {
-      const user = await login({ email, password })
+      const user = await login({ email, password, role: isAdminLogin ? 'Admin' : '' })
       setSuccess(`Welcome back, ${user.name}! Redirecting...`)
       setTimeout(() => {
-        if (from) {
+        if (isAdminLogin) {
+          navigate('/admin-dashboard')
+        } else if (from) {
           navigate(from)
         } else if (user.role === 'Home Cook') {
           navigate('/cook-dashboard')
@@ -88,8 +91,10 @@ export default function Login() {
               <path d="M12 13V18" />
             </svg>
           </div>
-          <h2 className="auth-title">Welcome to StayBite</h2>
-          <p className="auth-subtitle">Sign in to access your StayBite portal</p>
+          <h2 className="auth-title">{isAdminLogin ? 'Administrator Sign In' : 'Welcome to StayBite'}</h2>
+          <p className="auth-subtitle">
+            {isAdminLogin ? 'Sign in with an administrator account' : 'Sign in to access your StayBite portal'}
+          </p>
         </div>
 
         {/* Error / Success Notifications */}
@@ -181,6 +186,13 @@ export default function Login() {
           <Link to="/register" className="auth-accent-link">
             Register now
           </Link>
+        </div>
+        <div className="auth-admin-login-link">
+          {isAdminLogin ? (
+            <Link to="/login">Return to user login</Link>
+          ) : (
+            <Link to="/login?role=Admin">Admin Login</Link>
+          )}
         </div>
       </div>
 

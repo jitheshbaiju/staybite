@@ -217,6 +217,7 @@ class ChatConversation(models.Model):
     customer_email = models.EmailField(db_index=True)
     food_item = models.JSONField(null=True, blank=True)
     order_id = models.CharField(max_length=64, null=True, blank=True)
+    booking_id = models.CharField(max_length=64, blank=True, default='')
     online = models.BooleanField(default=True)
     last_active = models.CharField(max_length=60, default='Online now')
     unread_by_customer = models.PositiveIntegerField(default=0)
@@ -264,3 +265,37 @@ class ChatMessage(models.Model):
 
     def __str__(self):
         return f'{self.sender_name}: {self.text[:40]}'
+
+
+class UserFeedback(models.Model):
+    CATEGORY_CHOICES = [
+        ('Complaint', 'Complaint'),
+        ('Feedback', 'Feedback'),
+        ('General Inquiry', 'General Inquiry'),
+    ]
+
+    category = models.CharField(max_length=30, choices=CATEGORY_CHOICES)
+    name = models.CharField(max_length=150)
+    email = models.EmailField()
+    phone = models.CharField(max_length=30, blank=True, default='')
+    subject = models.CharField(max_length=200)
+    message = models.TextField()
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='feedback_submissions',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def save(self, *args, **kwargs):
+        if self.email:
+            self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.category}: {self.subject}'

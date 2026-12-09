@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useChat } from '../context/ChatContext'
 import { useAuth } from '../context/AuthContext'
 import ChatHeader from './ChatHeader'
@@ -16,27 +16,23 @@ export default function ChatbotWidget() {
     openWidget,
     closeWidget,
     selectConversation,
-    sendMessage
+    sendMessage,
+    openConfirmedChat,
+    refreshChats,
   } = useChat()
 
-  const { currentUser, isAuthenticated } = useAuth()
+  const { currentUser, isAuthenticated, authLoading } = useAuth()
+  const { pathname } = useLocation()
   const [viewMode, setViewMode] = useState('chat') // 'chat' | 'list'
-  const [guestPromptVisible, setGuestPromptVisible] = useState(false)
   const messagesEndRef = useRef(null)
 
-  // Determine role-based access:
-  // Customers & Home Cooks can use the widget; Property Owners and Admins too.
-  // Guests (not logged in) cannot.
-  const canUseChat = isAuthenticated && !!currentUser
-
-  // Calculate unread count (only relevant for logged-in users)
-  const totalUnread = canUseChat
-    ? conversations.reduce((sum, c) => sum + (c.unreadByCustomer || 0), 0)
+  const totalUnread = isAuthenticated
+    ? conversations.reduce((sum, conversation) => {
+        const isHost =
+          conversation.hostEmail?.toLowerCase() === currentUser?.email?.toLowerCase()
+        return sum + (isHost ? conversation.unreadByHost || 0 : conversation.unreadByCustomer || 0)
+      }, 0)
     : 0
-
-  // Hide guest prompt automatically when user is now authenticated or widget opens
-  // We derive this at render time instead of using effects to avoid cascading renders.
-  const shouldShowGuestPrompt = !canUseChat && guestPromptVisible && !isWidgetOpen
 
   // Auto-scroll to latest message
   useEffect(() => {
@@ -45,28 +41,25 @@ export default function ChatbotWidget() {
     }
   }, [activeConversation?.messages, isWidgetOpen, viewMode])
 
+  useEffect(() => {
+    if (activeConversationId !== 'conv-bot') setViewMode('chat')
+  }, [activeConversationId])
+
   const handleLauncherClick = () => {
-    if (!canUseChat) {
-      // Toggle the guest prompt tooltip
-      setGuestPromptVisible((prev) => !prev)
-      return
-    }
-    // Toggle chat window open/closed
     if (isWidgetOpen) {
       closeWidget()
     } else {
+      selectConversation('conv-bot')
+      setViewMode('chat')
       openWidget()
     }
   }
 
-  const handleCloseGuestPrompt = () => setGuestPromptVisible(false)
-
   const handleSendMessage = (text) => {
-    if (!canUseChat) return
     sendMessage({
-      conversationId: activeConversationId,
+      conversationId: activeConversation?.id || activeConversationId,
       senderType: 'customer',
-      senderName: currentUser?.name || 'Customer',
+      senderName: currentUser?.name || 'Guest',
       text
     })
   }
@@ -81,6 +74,8 @@ export default function ChatbotWidget() {
     // Do NOT clear messages, do NOT log out, just close the window.
   }
 
+  if (!isAuthenticated || authLoading || ['/chat', '/chat/'].includes(pathname)) return null
+
   return (
     <div className="chatbot-widget-root" aria-live="polite">
 
@@ -89,16 +84,8 @@ export default function ChatbotWidget() {
         type="button"
         className={`chatbot-floating-launcher${isWidgetOpen ? ' launcher-active' : ''}`}
         onClick={handleLauncherClick}
-        aria-label={
-          canUseChat
-            ? isWidgetOpen ? 'Close StayBite Chat' : 'Open StayBite Chat'
-            : 'Login required to chat'
-        }
-        title={
-          canUseChat
-            ? 'StayBite Chat & Host Messenger'
-            : 'Login or Register to chat'
-        }
+        aria-label={isWidgetOpen ? 'Close StayBite Chat' : 'Open StayBite Chatbot'}
+        title="StayBite Chatbot and confirmed host chats"
       >
         <div className="launcher-icon-inner">
           {/* Chat bubble icon */}
@@ -117,7 +104,7 @@ export default function ChatbotWidget() {
         </div>
 
         {/* Unread badge — only for logged-in users */}
-        {canUseChat && totalUnread > 0 && !isWidgetOpen && (
+        {isAuthenticated && totalUnread > 0 && !isWidgetOpen && (
           <span className="launcher-unread-badge" aria-label={`${totalUnread} unread messages`}>
             {totalUnread > 9 ? '9+' : totalUnread}
           </span>
@@ -127,37 +114,7 @@ export default function ChatbotWidget() {
         {!isWidgetOpen && <span className="launcher-pulse-ring" />}
       </button>
 
-      {/* ── Guest Login Prompt Tooltip ─────────────────────────────────── */}
-      {shouldShowGuestPrompt && (
-        <div className="guest-login-prompt" role="dialog" aria-modal="false" aria-label="Login required">
-          <button
-            type="button"
-            className="guest-prompt-close"
-            onClick={handleCloseGuestPrompt}
-            aria-label="Close prompt"
-          >
-            &times;
-          </button>
-
-          <div className="guest-prompt-icon">🔒</div>
-          <p className="guest-prompt-title">Login Required</p>
-          <p className="guest-prompt-desc">
-            Please Login or Register to use StayBite Chat.
-          </p>
-
-          <div className="guest-prompt-actions">
-            <Link to="/login" className="btn btn-primary guest-auth-btn" onClick={handleCloseGuestPrompt}>
-              Login
-            </Link>
-            <Link to="/register" className="btn btn-outline guest-auth-btn" onClick={handleCloseGuestPrompt}>
-              Register
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {/* ── Floating Chat Window (only for logged-in users) ────────────── */}
-      {canUseChat && isWidgetOpen && (
+      {isWidgetOpen && (
         <div className="chatbot-window-box" role="dialog" aria-modal="true" aria-label="StayBite Chat">
 
           {viewMode === 'list' ? (
@@ -181,7 +138,13 @@ export default function ChatbotWidget() {
                   &times;
                 </button>
               </div>
-              <ChatList onSelectConversation={handleSelectConversationFromList} />
+              <ChatList
+                onSelectConversation={handleSelectConversationFromList}
+                onOpenDirectMessage={async (target) => {
+                  await openConfirmedChat(target)
+                  setViewMode('chat')
+                }}
+              />
             </div>
 
           ) : (
@@ -193,7 +156,10 @@ export default function ChatbotWidget() {
                 subtitle={activeConversation?.lastActive}
                 online={activeConversation?.online}
                 showBack={true}
-                onBack={() => setViewMode('list')}
+                onBack={() => {
+                  setViewMode('list')
+                  refreshChats()
+                }}
                 onClose={handleCloseWidget}
                 foodContext={activeConversation?.foodItem}
               />
@@ -205,7 +171,12 @@ export default function ChatbotWidget() {
                     <ChatMessage
                       key={msg.id}
                       message={msg}
-                      isCurrentUser={msg.senderType === 'customer'}
+                      isCurrentUser={
+                        activeConversation?.hostEmail?.toLowerCase() ===
+                        currentUser?.email?.toLowerCase()
+                          ? msg.senderType === 'host'
+                          : msg.senderType === 'customer'
+                      }
                     />
                   ))
                 ) : (
@@ -220,22 +191,15 @@ export default function ChatbotWidget() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Input (blocked for Property Owners on host chats) */}
-              {currentUser?.role === 'Property Owner' && activeConversation?.type === 'host' ? (
-                <div className="chat-role-blocked-notice">
-                  🔒 Property Owners cannot send messages to food hosts.
-                </div>
-              ) : (
-                <ChatInput
-                  onSendMessage={handleSendMessage}
-                  isBot={activeConversation?.type === 'bot'}
-                  placeholder={
-                    activeConversation?.type === 'bot'
-                      ? 'Ask StayBite Bot a question…'
-                      : `Message ${activeConversation?.hostName || 'Food Host'}…`
-                  }
-                />
-              )}
+              <ChatInput
+                onSendMessage={handleSendMessage}
+                isBot={activeConversation?.type === 'bot'}
+                placeholder={
+                  activeConversation?.type === 'bot'
+                    ? 'Ask StayBite Bot a question…'
+                    : `Message ${activeConversation?.hostName || 'Host'}…`
+                }
+              />
             </div>
           )}
         </div>

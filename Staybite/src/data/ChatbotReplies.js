@@ -3,7 +3,7 @@
 export const BOT_FAQS = [
   {
     keywords: ['hello', 'hi', 'hey', 'greetings', 'namaste'],
-    reply: 'Welcome to StayBite! How can I help you today? You can ask me about food availability, delivery charges, order tracking, or chat directly with our food hosts.'
+    reply: 'Welcome to StayBite! Ask me about food availability, delivery charges, stays, or order tracking. Direct host chat is available only after your food order is accepted or your stay booking is accepted.'
   },
   {
     keywords: ['food available', 'available today', 'is food available', 'today menu'],
@@ -19,7 +19,7 @@ export const BOT_FAQS = [
   },
   {
     keywords: ['contact', 'food host', 'talk to cook', 'chef', 'home cook', 'reach cook'],
-    reply: "Select any food item and click 'Chat with Food Host' to start a direct private conversation with the home chef."
+    reply: 'I can answer general questions here. Direct chat with a food host becomes available after your order is accepted, and chat with a stay owner becomes available after your booking is accepted.'
   },
   {
     keywords: ['stay', 'accommodation', 'pg', 'hostel', 'room', 'rent'],
@@ -40,7 +40,7 @@ export const BOT_FAQS = [
 ]
 
 export const BOT_FALLBACK_REPLY =
-  "I couldn't understand your question. Please contact the food host directly or reach out through our Contact page."
+  "I couldn't understand your question. Try rephrasing it or use our Contact page for support. Direct host chat is available only after an order or booking is accepted."
 
 export const QUICK_PROMPTS = [
   'Is food available today?',

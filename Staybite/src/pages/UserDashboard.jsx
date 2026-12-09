@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext'
 
 export default function UserDashboard() {
   const { currentUser, updateProfile, logout } = useAuth()
+  const isAdmin = currentUser?.role === 'Admin'
   const { stayBookings, foodOrders, cart, stayCart, showToast } = useApp()
   const navigate = useNavigate()
 
@@ -123,7 +124,7 @@ export default function UserDashboard() {
         <div className="dashboard-profile-card">
           <div className="profile-card-header">
             <h3 className="section-card-title">Profile Information</h3>
-            {!isEditing && (
+            {!isEditing && !isAdmin && (
               <button
                 type="button"
                 className="btn btn-sm btn-outline"
@@ -134,7 +135,7 @@ export default function UserDashboard() {
             )}
           </div>
 
-          {isEditing ? (
+          {isEditing && !isAdmin ? (
             <form onSubmit={handleProfileSave} className="profile-edit-form">
               <div className="form-group">
                 <label className="form-label">Full Name</label>

@@ -1,6 +1,72 @@
 from rest_framework import serializers
 
-from .models import ChatConversation, ChatMessage, FoodItem, FoodOrder, Stay, StayBooking
+from .models import ChatConversation, ChatMessage, FoodItem, FoodOrder, Stay, StayBooking, UserFeedback
+
+
+class PublicStaySerializer(serializers.ModelSerializer):
+    id = serializers.CharField(source='code', read_only=True)
+    reviewsCount = serializers.IntegerField(source='reviews_count')
+    facilities = serializers.SerializerMethodField()
+    facilityCount = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Stay
+        fields = [
+            'id',
+            'name',
+            'location',
+            'city',
+            'rent',
+            'type',
+            'gender',
+            'rating',
+            'reviewsCount',
+            'image',
+            'facilities',
+            'facilityCount',
+        ]
+
+    def get_facilities(self, obj):
+        return obj.facilities[:3]
+
+    def get_facilityCount(self, obj):
+        return len(obj.facilities)
+
+
+class PublicFoodItemSerializer(serializers.ModelSerializer):
+    id = serializers.CharField(source='code', read_only=True)
+    foodType = serializers.CharField(source='food_type')
+    reviewsCount = serializers.IntegerField(source='reviews_count')
+    description = serializers.SerializerMethodField()
+    cook = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FoodItem
+        fields = [
+            'id',
+            'name',
+            'price',
+            'category',
+            'foodType',
+            'rating',
+            'reviewsCount',
+            'image',
+            'description',
+            'cook',
+        ]
+
+    def get_cook(self, obj):
+        return {
+            'name': obj.cook_name or (obj.cook_user.name if obj.cook_user else 'Home Cook'),
+            'location': obj.cook_location or (obj.cook_user.location if obj.cook_user else 'Bangalore'),
+            'rating': obj.cook_rating,
+            'ordersFulfilled': obj.cook_orders_fulfilled,
+        }
+
+    def get_description(self, obj):
+        if len(obj.description) <= 70:
+            return obj.description
+        return f'{obj.description[:67]}...'
 
 
 class StaySerializer(serializers.ModelSerializer):
@@ -179,6 +245,7 @@ class ChatConversationSerializer(serializers.ModelSerializer):
     customerEmail = serializers.EmailField(source='customer_email', read_only=True)
     foodItem = serializers.JSONField(source='food_item', read_only=True)
     orderId = serializers.CharField(source='order_id', read_only=True, allow_null=True)
+    bookingId = serializers.CharField(source='booking_id', read_only=True)
     lastActive = serializers.CharField(source='last_active', read_only=True)
     unreadByCustomer = serializers.IntegerField(source='unread_by_customer', read_only=True)
     unreadByHost = serializers.IntegerField(source='unread_by_host', read_only=True)
@@ -198,6 +265,7 @@ class ChatConversationSerializer(serializers.ModelSerializer):
             'customerEmail',
             'foodItem',
             'orderId',
+            'bookingId',
             'online',
             'lastActive',
             'unreadByCustomer',
@@ -209,3 +277,12 @@ class ChatConversationSerializer(serializers.ModelSerializer):
 
     def get_lastUpdated(self, obj):
         return obj.last_updated.isoformat() if obj.last_updated else ''
+
+
+class UserFeedbackSerializer(serializers.ModelSerializer):
+    createdAt = serializers.DateTimeField(source='created_at', read_only=True)
+
+    class Meta:
+        model = UserFeedback
+        fields = ['id', 'category', 'name', 'email', 'phone', 'subject', 'message', 'createdAt']
+        read_only_fields = ['id', 'createdAt']
