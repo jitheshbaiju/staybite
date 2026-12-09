@@ -129,7 +129,7 @@ SIMPLE_JWT = {
 
 CORS_ALLOWED_ORIGINS = _csv_env(
     'CORS_ALLOWED_ORIGINS',
-    'http://localhost:5173,http://127.0.0.1:5173',
+    'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:4173,http://127.0.0.1:4173,https://staybite-fronten.onrender.com',
 )
 
 _cors_regexes = _csv_env('CORS_ALLOWED_ORIGIN_REGEXES', '')
@@ -138,7 +138,7 @@ if _cors_regexes:
 
 CSRF_TRUSTED_ORIGINS = _csv_env(
     'CSRF_TRUSTED_ORIGINS',
-    'http://localhost:5173,http://127.0.0.1:5173',
+    'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:4173,http://127.0.0.1:4173,https://staybite-fronten.onrender.com',
 )
 if _render_host:
     _render_origin = f'https://{_render_host}'

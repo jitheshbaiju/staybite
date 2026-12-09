@@ -26,12 +26,12 @@ export default function ChatInput({ onSendMessage, isBot, placeholder }) {
     <div className="chat-input-wrapper">
       {/* Quick Prompts Chips */}
       {isBot && (
-        <div className="chat-quick-chips">
+        <div className="chat-quick-prompts-bar">
           {QUICK_PROMPTS.map((prompt, idx) => (
             <button
               key={idx}
               type="button"
-              className="quick-chip-btn"
+              className="quick-prompt-chip"
               onClick={() => handleChipClick(prompt)}
             >
               {prompt}
@@ -41,7 +41,7 @@ export default function ChatInput({ onSendMessage, isBot, placeholder }) {
       )}
 
       {/* Input Form */}
-      <form onSubmit={handleSend} className="chat-input-form">
+      <form onSubmit={handleSend} className="chat-form-row">
         <input
           type="text"
           className="chat-text-input"

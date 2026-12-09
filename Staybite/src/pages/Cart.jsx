@@ -81,9 +81,14 @@ export default function Cart() {
                 </div>
 
                 <div>
-                  <Link to={`/book-stay/${stay.stayId}`} className="btn btn-sm btn-primary">
-                    Book Now &rarr;
-                  </Link>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    title="Remove this stay from your cart to book it"
+                    disabled
+                  >
+                    Remove to Book
+                  </button>
                 </div>
 
                 <div>

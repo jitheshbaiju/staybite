@@ -66,9 +66,23 @@ function MainLayout() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/accommodation" element={<Accommodation />} />
-          <Route path="/accommodation/:id" element={<StayDetails />} />
+          <Route
+            path="/accommodation/:id"
+            element={
+              <ProtectedRoute>
+                <StayDetails />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/food" element={<Food />} />
-          <Route path="/food/:id" element={<FoodDetails />} />
+          <Route
+            path="/food/:id"
+            element={
+              <ProtectedRoute>
+                <FoodDetails />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route
@@ -126,7 +140,7 @@ function MainLayout() {
           <Route
             path="/cook-dashboard"
             element={
-              <ProtectedRoute allowedRoles={['Home Cook', 'Admin']}>
+              <ProtectedRoute allowedRoles={['Home Cook']}>
                 <CookDashboard />
               </ProtectedRoute>
             }
@@ -134,7 +148,7 @@ function MainLayout() {
           <Route
             path="/owner-dashboard"
             element={
-              <ProtectedRoute allowedRoles={['Property Owner', 'Admin']}>
+              <ProtectedRoute allowedRoles={['Property Owner']}>
                 <OwnerDashboard />
               </ProtectedRoute>
             }

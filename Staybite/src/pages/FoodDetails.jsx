@@ -7,13 +7,19 @@ import EmptyState from '../components/EmptyState'
 
 export default function FoodDetails() {
   const { id } = useParams()
-  const { foods, addToCart, showToast } = useApp()
+  const { foods, cart, foodOrders, addToCart, showToast } = useApp()
   const { currentUser, isAuthenticated } = useAuth()
   const { startChatWithHost } = useChat()
   const navigate = useNavigate()
   const location = useLocation()
 
   const food = foods.find((f) => f.id === id)
+  const isInCart = cart.some((item) => item.foodId === id)
+  const confirmedOrder = foodOrders.find(
+    (order) =>
+      ['Accepted', 'Preparing', 'Ready for Delivery', 'Delivered'].includes(order.status) &&
+      order.items?.some((item) => item.foodId === id)
+  )
   const [quantity, setQuantity] = useState(1)
 
   if (!food) {
@@ -55,12 +61,11 @@ export default function FoodDetails() {
       navigate('/login', { state: { from: `/food/${food.id}` } })
       return
     }
-    startChatWithHost({
-      hostName: food.cook?.name || 'Home Cook',
-      hostEmail: food.cook?.email || 'cook@staybite.demo',
-      foodItem: food,
-      customer: currentUser
-    })
+    if (!confirmedOrder) {
+      showToast('Direct host chat is available after your order is confirmed.', 'info')
+      return
+    }
+    startChatWithHost({ orderId: confirmedOrder.id })
   }
 
   return (
@@ -179,7 +184,7 @@ export default function FoodDetails() {
                   type="button"
                   className="counter-btn"
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  disabled={quantity <= 1}
+                  disabled={isInCart || quantity <= 1}
                 >
                   -
                 </button>
@@ -188,6 +193,7 @@ export default function FoodDetails() {
                   type="button"
                   className="counter-btn"
                   onClick={() => setQuantity(Math.min(food.availableQuantity || 20, quantity + 1))}
+                  disabled={isInCart || quantity >= (food.availableQuantity || 20)}
                 >
                   +
                 </button>
@@ -203,15 +209,17 @@ export default function FoodDetails() {
                 type="button"
                 className="btn btn-outline btn-lg w-full"
                 onClick={handleAddToCart}
+                disabled={isInCart}
               >
-                Add to Cart
+                {isInCart ? 'Already in Cart' : 'Add to Cart'}
               </button>
               <button
                 type="button"
                 className="btn btn-primary btn-lg w-full"
                 onClick={handleOrderNow}
+                disabled={isInCart}
               >
-                Proceed to Checkout
+                {isInCart ? 'Already in Cart' : 'Proceed to Checkout'}
               </button>
             </div>
 
@@ -219,8 +227,11 @@ export default function FoodDetails() {
               type="button"
               className="btn btn-teal btn-lg w-full mt-2"
               onClick={handleChatWithHost}
+              disabled={!confirmedOrder || currentUser?.role !== 'Customer'}
             >
-              💬 Chat with Food Host ({food.cook?.name || 'Chef'})
+              {confirmedOrder && currentUser?.role === 'Customer'
+                ? `💬 Chat with Food Host (${food.cook?.name || 'Chef'})`
+                : 'Chat available to customers after confirmation'}
             </button>
           </div>
         </div>

@@ -7,7 +7,6 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .permissions import IsAdminRole
 from .serializers import (
-    AdminUserUpdateSerializer,
     LoginSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
@@ -55,6 +54,11 @@ class MeView(APIView):
         return Response(UserSerializer(request.user).data)
 
     def patch(self, request):
+        if request.user.role == User.ROLE_ADMIN or request.user.is_superuser:
+            return Response(
+                {'detail': 'Administrator profiles are read-only.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         serializer = ProfileUpdateSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
@@ -71,17 +75,6 @@ class AdminUserListView(APIView):
 
 class AdminUserDetailView(APIView):
     permission_classes = [IsAdminRole]
-
-    def patch(self, request, pk):
-        try:
-            target = User.objects.get(pk=pk)
-        except User.DoesNotExist:
-            return Response({'detail': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-        serializer = AdminUserUpdateSerializer(target, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(UserSerializer(target).data)
 
     def delete(self, request, pk):
         try:

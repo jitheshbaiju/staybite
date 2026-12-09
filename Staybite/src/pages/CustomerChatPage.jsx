@@ -12,11 +12,25 @@ export default function CustomerChatPage() {
     activeConversation,
     activeConversationId,
     selectConversation,
-    sendMessage
+    sendMessage,
+    refreshChats,
+    openConfirmedChat,
   } = useChat()
 
   const { currentUser } = useAuth()
   const messagesEndRef = useRef(null)
+  const initialized = useRef(false)
+
+  useEffect(() => {
+    if (!initialized.current) {
+      initialized.current = true
+      selectConversation('conv-bot')
+    }
+  }, [selectConversation])
+
+  useEffect(() => {
+    refreshChats()
+  }, [refreshChats])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -24,15 +38,15 @@ export default function CustomerChatPage() {
 
   const handleSendMessage = (text) => {
     sendMessage({
-      conversationId: activeConversationId,
+      conversationId: activeConversation?.id || activeConversationId,
       senderType: 'customer',
       senderName: currentUser?.name || 'Customer',
       text
     })
   }
 
-  // Property Owners cannot message food hosts — only customers and home cooks can
-  const isPropertyOwner = currentUser?.role === 'Property Owner'
+  const isHost =
+    activeConversation?.hostEmail?.toLowerCase() === currentUser?.email?.toLowerCase()
 
   return (
     <div className="page-container customer-chat-page">
@@ -41,14 +55,20 @@ export default function CustomerChatPage() {
         <div className="section-tag text-teal">COMMUNICATION CENTER</div>
         <h1 className="page-title">StayBite Messages &amp; Host Chat</h1>
         <p className="page-desc">
-          Chat directly with verified home cooks about meal availability, ingredients, custom spice levels, and order updates.
+          Ask the chatbot anything. Direct host chats open only after an order or stay booking is confirmed.
         </p>
       </div>
 
       <div className="customer-chat-layout-grid">
         {/* Left: Conversations & Hosts List */}
         <aside className="customer-chat-sidebar">
-          <ChatList onSelectConversation={selectConversation} />
+          <ChatList
+            onSelectConversation={selectConversation}
+            onOpenDirectMessage={async (target) => {
+              const conversation = await openConfirmedChat(target, { openWidget: false })
+              if (conversation) selectConversation(conversation.id)
+            }}
+          />
         </aside>
 
         {/* Right: Active Chat Window */}
@@ -68,7 +88,7 @@ export default function CustomerChatPage() {
                     <ChatMessage
                       key={msg.id}
                       message={msg}
-                      isCurrentUser={msg.senderType === 'customer'}
+                      isCurrentUser={isHost ? msg.senderType === 'host' : msg.senderType === 'customer'}
                     />
                   ))
                 ) : (
@@ -83,22 +103,15 @@ export default function CustomerChatPage() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Block Property Owners from messaging food hosts */}
-              {isPropertyOwner && activeConversation.type === 'host' ? (
-                <div className="chat-role-blocked-notice">
-                  🔒 Property Owners cannot send messages to food hosts.
-                </div>
-              ) : (
-                <ChatInput
-                  onSendMessage={handleSendMessage}
-                  isBot={activeConversation.type === 'bot'}
-                  placeholder={
-                    activeConversation.type === 'bot'
-                      ? 'Ask StayBite Assistant a question...'
-                      : `Message ${activeConversation.hostName}...`
-                  }
-                />
-              )}
+              <ChatInput
+                onSendMessage={handleSendMessage}
+                isBot={activeConversation.type === 'bot'}
+                placeholder={
+                  activeConversation.type === 'bot'
+                    ? 'Ask StayBite Assistant a question...'
+                    : `Message ${activeConversation.hostName}...`
+                }
+              />
             </div>
           ) : (
             <div className="no-chat-selected-card">
