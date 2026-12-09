@@ -601,7 +601,6 @@ class StayBiteApiTests(APITestCase):
             ('cust@example.com', 'StrongPass123!', 'Customer'),
             ('chef@example.com', 'StrongPass123!', 'Home Cook'),
             ('host@example.com', 'StrongPass123!', 'Property Owner'),
-            ('super@example.com', 'AdminStrongPass123!', 'Admin'),
         ]
         for email, password, expected_role in credentials:
             res = self.client.post(
@@ -612,6 +611,37 @@ class StayBiteApiTests(APITestCase):
             self.assertEqual(res.status_code, status.HTTP_200_OK)
             self.assertEqual(res.data['user']['role'], expected_role)
             self.assertIn('access', res.data)
+
+    def test_admin_login_requires_admin_role_and_normal_login_rejects_admin(self):
+        regular_login = self.client.post(
+            '/api/auth/login/',
+            {'email': 'super@example.com', 'password': 'AdminStrongPass123!'},
+            format='json',
+        )
+        self.assertEqual(regular_login.status_code, status.HTTP_400_BAD_REQUEST)
+
+        customer_on_admin_login = self.client.post(
+            '/api/auth/login/',
+            {
+                'email': 'cust@example.com',
+                'password': 'StrongPass123!',
+                'role': 'Admin',
+            },
+            format='json',
+        )
+        self.assertEqual(customer_on_admin_login.status_code, status.HTTP_400_BAD_REQUEST)
+
+        admin_login = self.client.post(
+            '/api/auth/login/',
+            {
+                'email': 'super@example.com',
+                'password': 'AdminStrongPass123!',
+                'role': 'Admin',
+            },
+            format='json',
+        )
+        self.assertEqual(admin_login.status_code, status.HTTP_200_OK)
+        self.assertEqual(admin_login.data['user']['role'], 'Admin')
 
     def test_health_and_spa_routes_available(self):
         health = self.client.get('/api/health/')

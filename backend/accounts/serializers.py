@@ -79,6 +79,11 @@ class LoginSerializer(serializers.Serializer):
         if not user:
             raise serializers.ValidationError('Invalid email/username or password. Please check your credentials.')
 
+        if not role and user.role == User.ROLE_ADMIN:
+            raise serializers.ValidationError(
+                'Administrator accounts must use the Admin Login page.'
+            )
+
         if role and user.role.lower() != role.lower():
             raise serializers.ValidationError(
                 f'Account found, but registered as a "{user.role}". Please select the correct role.'
